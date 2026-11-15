@@ -34,6 +34,7 @@ void LED_Driver::init() {
     digitalWrite(LED_DATA_EN_PIN, LOW);
 
     FastLED.setBrightness(MAX_BRIGHTNESS);
+    FastLED.setMaxPowerInVoltsAndMilliamps(5, 60000);
     FastLED.clear();
 
     if (ONBOARD_LED_MIRRORS_BOX_0) {
