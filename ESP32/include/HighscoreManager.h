@@ -32,12 +32,8 @@ class HighscoreManager {
 private:
     std::array<HighscoreEntry, NUM_HIGHSCORES> highscores60{};
     std::array<HighscoreEntry, NUM_HIGHSCORES> highscoresDynamic{};
+    bool dirty60 = false;
     mutable std::recursive_mutex mtx;
-
-    /**
-     * Serializes standard 60-second highscore table to LittleFS binary file.
-     */
-    void save60();
 
 public:
     HighscoreManager() = default;
@@ -82,7 +78,14 @@ public:
     void clearDynamicHighscores();
 
     /**
-     * Clears persistent 60s highscore table and rewrites the default entries to LittleFS.
+     * Clears persistent 60s highscore table and marks it dirty for asynchronous LittleFS flush.
      */
     void reset60sHighscore();
+
+    /**
+     * Writes the 60-second highscore table to LittleFS if pending changes exist.
+     *
+     * @note Must be called from a non-real-time task (`webTask`).
+     */
+    void flushIfDirty();
 };

@@ -211,6 +211,11 @@ public:
     void reset60sHighscore();
 
     /**
+     * Flushes pending 60-second highscore changes to LittleFS if dirty.
+     */
+    void flushHighscores();
+
+    /**
      * Atomically sets game visual colors.
      *
      * @param[in] startAnim Color for countdown animation.

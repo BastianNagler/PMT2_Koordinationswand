@@ -7,6 +7,7 @@ static constexpr const char* HIGHSCORE_FILE_PATH = "/highscores.dat";
 
 void HighscoreManager::load() {
     std::lock_guard<std::recursive_mutex> lock(mtx);
+    dirty60 = false;
 
     if (LittleFS.exists(HIGHSCORE_FILE_PATH)) {
         File file = LittleFS.open(HIGHSCORE_FILE_PATH, "r");
@@ -36,20 +37,34 @@ void HighscoreManager::clearDynamicHighscores() {
 void HighscoreManager::reset60sHighscore() {
     std::lock_guard<std::recursive_mutex> lock(mtx);
     highscores60.fill({});
-    save60();
+    dirty60 = true;
     WebLog.println("[HIGHSCORE] Successfully reset 60s highscores");
 }
 
-void HighscoreManager::save60() {
-    std::lock_guard<std::recursive_mutex> lock(mtx);
-    // shortcut: synchronous LittleFS write in caller task, offload via dirty flag to webTask if flash writes stall gameTask
+void HighscoreManager::flushIfDirty() {
+    std::array<HighscoreEntry, NUM_HIGHSCORES> snapshot{};
+    {
+        std::lock_guard<std::recursive_mutex> lock(mtx);
+        if (!dirty60) {
+            return;
+        }
+        snapshot = highscores60;
+        dirty60 = false;
+    }
+
     File file = LittleFS.open(HIGHSCORE_FILE_PATH, "w");
     if (file) {
-        file.write(reinterpret_cast<const uint8_t*>(highscores60.data()), sizeof(highscores60));
+        const size_t written = file.write(reinterpret_cast<const uint8_t*>(snapshot.data()), sizeof(snapshot));
         file.close();
-    } else {
-        WebLog.println("[ERROR] Failed to write highscores to LittleFS");
+        if (written == sizeof(snapshot)) {
+            WebLog.println("[HIGHSCORE] Flushed 60s highscores to LittleFS");
+            return;
+        }
     }
+
+    WebLog.println("[ERROR] Failed to write highscores to LittleFS");
+    std::lock_guard<std::recursive_mutex> lock(mtx);
+    dirty60 = true;
 }
 
 void HighscoreManager::checkAndAdd(const uint8_t newScore, const bool isDefaultTime) {
@@ -76,7 +91,7 @@ void HighscoreManager::checkAndAdd(const uint8_t newScore, const bool isDefaultT
     strlcpy(targetList[insertPos].name, HIGHSCORE_PLACEHOLDER_NAME, MAX_NAME_LEN);
 
     if (isDefaultTime) {
-        save60();
+        dirty60 = true;
     }
     WebLog.printf("[HIGHSCORE] New highscore registered at rank %d\n", insertPos + 1);
 }
@@ -97,7 +112,7 @@ void HighscoreManager::updateHighscoreName(const int index, const char* const ne
     strlcpy(targetList[index].name, newName, MAX_NAME_LEN);
 
     if (isDefaultTime) {
-        save60();
+        dirty60 = true;
     }
     WebLog.printf("[HIGHSCORE] Updated name for rank %d: %s\n", index + 1, newName);
 }

@@ -362,6 +362,10 @@ void GameLogic::reset60sHighscore() {
     highscoreManager.reset60sHighscore();
 }
 
+void GameLogic::flushHighscores() {
+    highscoreManager.flushIfDirty();
+}
+
 void GameLogic::setColors(const uint32_t startAnim, const uint32_t p1, const uint32_t p2,
                          const uint32_t p1Ripple, const uint32_t p2Ripple) {
     std::lock_guard<std::mutex> lock(stateMutex);

@@ -184,6 +184,7 @@ static void webTask(void* pvParameters) {
         const uint8_t scoreP2 = gameInstance.getScoreP2();
 
         cleanupWebInterface();
+        gameInstance.flushHighscores();
 
         if (currentState != lastGameState) {
             if (currentState == PLAYING && lastGameState != RIPPLE_ANIM) {
