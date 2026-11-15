@@ -30,6 +30,7 @@ class MCP23018 {
 private:
     uint8_t i2cAddress = 0;
     uint8_t interruptPin = 0;
+    bool initialized = false;
 
 public:
     /** Flag set by the hardware ISR when a pin state change occurs. */
@@ -80,5 +81,14 @@ public:
      */
     uint8_t getInterruptPin() const {
         return interruptPin;
+    }
+
+    /**
+     * Checks whether this expander was successfully initialized on the I2C bus.
+     *
+     * @return `true` if initialized, `false` otherwise.
+     */
+    bool isInitialized() const {
+        return initialized;
     }
 };

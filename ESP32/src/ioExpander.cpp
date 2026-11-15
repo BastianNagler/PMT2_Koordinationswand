@@ -29,6 +29,9 @@ bool IO_Expander::read(SensorState& sensorState, const uint8_t numFields) {
     }
 
     for (uint8_t i = 0; i < num_io_exp; i++) {
+        if (!io_exp[i].isInitialized()) {
+            continue;
+        }
         if (io_exp[i].needsRead || forcePoll || digitalRead(io_exp[i].getInterruptPin()) == HIGH) {
             uint16_t state = 0;
             if (!io_exp[i].read(state)) {

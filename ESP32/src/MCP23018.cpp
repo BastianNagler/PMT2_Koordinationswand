@@ -26,6 +26,9 @@ MCP23018::MCP23018(const uint8_t i2cAddress, const uint8_t interruptPin)
     : i2cAddress(i2cAddress), interruptPin(interruptPin), needsRead(false) {}
 
 bool MCP23018::init() {
+    initialized = false;
+    needsRead = false;
+
     Wire.beginTransmission(i2cAddress);
     const uint8_t pingErr = Wire.endTransmission();
     if (pingErr != 0) {
@@ -77,6 +80,7 @@ bool MCP23018::init() {
     pinMode(interruptPin, INPUT);
     attachInterruptArg(digitalPinToInterrupt(interruptPin), irqHandler, this, RISING);
 
+    initialized = true;
     needsRead = true;
     return true;
 }
