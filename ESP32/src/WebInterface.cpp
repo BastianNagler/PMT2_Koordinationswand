@@ -199,13 +199,13 @@ static void sendStateToClient(AsyncWebSocketClient* const client) {
     const GameState state = gameInstance.getGameState();
     const uint32_t duration = gameInstance.getGameDurationMs();
 
-    if (state == PLAYING || state == START_ANIM || state == RIPPLE_ANIM) {
+    if (state == PLAYING || state == START_ANIM) {
         JsonDocument docStart;
         docStart["action"] = "start game";
         docStart["mode"] = (gameInstance.getGameMode() == SINGLE_PLAYER) ? "single" : "multi";
 
         uint32_t elapsed = 0;
-        if (state == PLAYING || state == RIPPLE_ANIM) {
+        if (state == PLAYING) {
             elapsed = millis() - gameInstance.getGameStartTime();
         }
         const uint32_t remaining = (duration > elapsed) ? (duration - elapsed) : 0;

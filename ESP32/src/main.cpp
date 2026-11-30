@@ -50,13 +50,12 @@ static const char* resetReasonToStr(const esp_reset_reason_t reason) {
 
 static const char* gameStateToStr(const GameState state) {
     switch (state) {
-        case IDLE:        return "IDLE";
-        case START_ANIM:  return "START_ANIM";
-        case PLAYING:     return "PLAYING";
-        case RIPPLE_ANIM: return "RIPPLE_ANIM";
-        case GAME_OVER:   return "GAME_OVER";
-        case COOLDOWN:    return "COOLDOWN";
-        default:          return "UNKNOWN";
+        case IDLE:       return "IDLE";
+        case START_ANIM: return "START_ANIM";
+        case PLAYING:    return "PLAYING";
+        case GAME_OVER:  return "GAME_OVER";
+        case COOLDOWN:   return "COOLDOWN";
+        default:         return "UNKNOWN";
     }
 }
 
@@ -234,7 +233,7 @@ static void webTask(void* pvParameters) {
         gameInstance.flushHighscores();
 
         if (currentState != lastGameState) {
-            if (currentState == PLAYING && lastGameState != RIPPLE_ANIM) {
+            if (currentState == PLAYING) {
                 notifyGameStart((currentMode == SINGLE_PLAYER) ? "single" : "multi");
                 lastScoreP1 = 0;
                 lastScoreP2 = 0;

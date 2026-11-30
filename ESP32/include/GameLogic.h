@@ -32,7 +32,6 @@ enum GameState {
     IDLE,
     START_ANIM,
     PLAYING,
-    RIPPLE_ANIM,
     GAME_OVER,
     COOLDOWN
 };
@@ -82,19 +81,26 @@ private:
     uint8_t lastP1 = NUM_FIELDS + 1;
     uint8_t lastP2 = NUM_FIELDS + 1;
 
+    struct RippleState {
+        bool active = false;
+        uint8_t origin = 0;
+        uint32_t startTime = 0;
+    };
+
     uint32_t cooldownStartTime = 0;
     uint32_t startAnimStartTime = 0;
-    uint32_t animationStartTime = 0;
-    uint8_t rippleOriginIndex = 0;
-    uint8_t playerWhoScored = 0;
     uint32_t gameStartTime = 0;
+    std::array<RippleState, 2> ripples{};
+    bool prevStart0 = true;
+    bool prevStart7 = true;
+    bool prevStart15 = true;
 
     uint8_t getRandomGenerator(const uint8_t min, const uint8_t max) const;
     void set_next_target(const uint8_t player);
     void handleIdleState(const uint32_t currentTime);
     void handleStartAnimState(const uint32_t currentTime);
     void handlePlayingState(const uint32_t currentTime);
-    void handleRippleAnimState(const uint32_t currentTime);
+    void updateRipples(const uint32_t currentTime);
     void handleGameOverState(const uint32_t currentTime);
     void handleCooldownState(const uint32_t currentTime);
     bool isGameAbortRequested() const;
