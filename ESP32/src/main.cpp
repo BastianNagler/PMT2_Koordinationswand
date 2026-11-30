@@ -1,5 +1,7 @@
 #include <Arduino.h>
+#include <WiFi.h>
 #include <Wire.h>
+#include <esp_system.h>
 #include <esp_timer.h>
 #include <esp_task_wdt.h>
 #include <LittleFS.h>
@@ -95,6 +97,19 @@ void setup() {
 
     set_arduino_panic_handler(custom_panic_handler, nullptr);
 
+    // const esp_task_wdt_config_t twdtConfig = {
+    //     .timeout_ms = 5000,
+    //     .idle_core_mask = (1 << portNUM_PROCESSORS) - 1,
+    //     .trigger_panic = true,
+    // };
+    // esp_err_t wdtInitErr = esp_task_wdt_reconfigure(&twdtConfig);
+    // if (wdtInitErr == ESP_ERR_INVALID_STATE) {
+    //     wdtInitErr = esp_task_wdt_init(&twdtConfig);
+    // }
+    // if (wdtInitErr != ESP_OK) {
+    //     WebLog.printf("[ERROR] TWDT initialization failed (0x%X)\n", wdtInitErr);
+    // }
+
     BaseType_t ret;
 
     ret = xTaskCreatePinnedToCore(inputTask, "Input Task", 4096, nullptr, 4, nullptr, 1);
@@ -138,7 +153,6 @@ static void inputTask(void* pvParameters) {
 
     // Hardware errata workaround: PCB trace for sensor box 16 routed directly to discrete GPIO
     pinMode(SENSOR_16_OVERRIDE_PIN, INPUT);
-    pinMode(ONBOARD_BOOT_BUTTON_PIN, INPUT_PULLUP);
 
     const esp_err_t wdtErr = esp_task_wdt_add(nullptr);
     if (wdtErr != ESP_OK) {

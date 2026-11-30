@@ -1,4 +1,5 @@
 #include "leds.h"
+#include <array>
 #include <cstring>
 #include <WS2812Write.h>
 #include "WebLog.h"
@@ -10,25 +11,19 @@ void LED_Driver::init() {
         memset(front_buffer, 0, sizeof(front_buffer));
     }
 
-#if NUM_ROWS >= 1
-    FastLED.addLeds<WS2812B, LED_DRIVER_0_PIN, GRB>(
-        reinterpret_cast<CRGB*>(physical_frame_buffer[0]), NUM_COLUMNS * NUM_LEDS_PER_FIELD);
-#endif
-
-#if NUM_ROWS >= 2
-    FastLED.addLeds<WS2812B, LED_DRIVER_1_PIN, GRB>(
-        reinterpret_cast<CRGB*>(physical_frame_buffer[1]), NUM_COLUMNS * NUM_LEDS_PER_FIELD);
-#endif
-
-#if NUM_ROWS >= 3
-    FastLED.addLeds<WS2812B, LED_DRIVER_2_PIN, GRB>(
-        reinterpret_cast<CRGB*>(physical_frame_buffer[2]), NUM_COLUMNS * NUM_LEDS_PER_FIELD);
-#endif
-
-#if NUM_ROWS >= 4
-    FastLED.addLeds<WS2812B, LED_DRIVER_3_PIN, GRB>(
-        reinterpret_cast<CRGB*>(physical_frame_buffer[3]), NUM_COLUMNS * NUM_LEDS_PER_FIELD);
-#endif
+    static constexpr std::array<uint8_t, 4> LED_PINS = {
+        LED_DRIVER_0_PIN, LED_DRIVER_1_PIN, LED_DRIVER_2_PIN, LED_DRIVER_3_PIN
+    };
+    const size_t rowCount = (NUM_ROWS <= LED_PINS.size()) ? NUM_ROWS : LED_PINS.size();
+    for (size_t row = 0; row < rowCount; ++row) {
+        const fl::ClocklessChipset chipset = fl::makeClockless<fl::TIMING_WS2812_800KHZ>(LED_PINS[row]);
+        const fl::ChannelConfigOf<fl::ClocklessChipset> cfg(
+            chipset,
+            fl::span<CRGB>(reinterpret_cast<CRGB*>(physical_frame_buffer[row]),
+                           NUM_COLUMNS * NUM_LEDS_PER_FIELD),
+            GRB);
+        FastLED.add(fl::TypedChannel<fl::Bus::FLEX_IO, fl::ClocklessChipset>::create(cfg));
+    }
 
     pinMode(LED_DATA_EN_PIN, OUTPUT);
     digitalWrite(LED_DATA_EN_PIN, LOW);
@@ -38,6 +33,7 @@ void LED_Driver::init() {
     FastLED.clear();
 
     if (ONBOARD_LED_MIRRORS_BOX_0) {
+        FastLED.wait(10); // Wait for asynchronous FLEX_IO DMA transfer to complete before ws2812Write disables interrupts
         ws2812Write(HEARTBEAT_LED_PIN, 0x000000);
     }
 
@@ -65,6 +61,8 @@ bool LED_Driver::show(const bool force) {
         FastLED.show();
 
         if (ONBOARD_LED_MIRRORS_BOX_0) {
+            // Wait for asynchronous FLEX_IO DMA transfer to complete before ws2812Write disables interrupts
+            (void)FastLED.wait(10);
             const CRGB box0 = render_buffer[0][0];
             const uint32_t color_rgb = (static_cast<uint32_t>(box0.r) << 16) |
                                        (static_cast<uint32_t>(box0.g) << 8)  |
