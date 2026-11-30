@@ -30,8 +30,10 @@ static const IPAddress localGW(192, 168, 4, 1);
 static const IPAddress localSN(255, 255, 255, 0);
 
 inline constexpr size_t MAX_WS_CLIENTS = 6;
-inline constexpr uint32_t CLIENT_INACTIVITY_TIMEOUT_MS = 25000;
-inline constexpr size_t MAX_CLIENT_QUEUE_LEN = 2;
+inline constexpr uint32_t CLIENT_INACTIVITY_TIMEOUT_MS = 60000;
+inline constexpr uint32_t PING_INTERVAL_MS = 15000;
+static constexpr uint8_t PING_PAYLOAD[] = "ping";
+inline constexpr size_t MAX_CLIENT_QUEUE_LEN = 24;
 inline constexpr uint32_t MIN_SAFE_HEAP_BYTES = 45000;
 inline constexpr uint32_t CRITICAL_HEAP_BYTES = 30000;
 inline constexpr uint8_t MAX_SOFTAP_CONNECTIONS = 8;
@@ -234,12 +236,12 @@ static void onEvent(AsyncWebSocket* const serverInstance, AsyncWebSocketClient* 
 
             for (AsyncWebSocketClient& c : ws.getClients()) {
                 if (c.id() != client->id() && c.status() == WS_CONNECTED) {
-                    if (c.queueLen() > 0) {
+                    if (c.queueLen() > (MAX_CLIENT_QUEUE_LEN / 2)) {
                         evictCandidate = &c;
                         break;
                     }
                     const uint32_t lastSeen = getClientLastSeen(c.id());
-                    if (lastSeen > 0 && (now - lastSeen > 10000)) {
+                    if (lastSeen > 0 && (now - lastSeen > 35000)) {
                         evictCandidate = &c;
                         break;
                     }
@@ -260,8 +262,7 @@ static void onEvent(AsyncWebSocket* const serverInstance, AsyncWebSocketClient* 
             }
         }
 
-        client->setCloseClientOnQueueFull(true);
-        client->keepAlivePeriod(8);
+        client->setCloseClientOnQueueFull(false);
         registerClient(client->id());
 
         WebLog.printf("[WEBSOCKET] Client connected (ID: %u, IP: %s, Total: %u)\n",
@@ -277,7 +278,7 @@ static void onEvent(AsyncWebSocket* const serverInstance, AsyncWebSocketClient* 
         WebLog.printf("[WEBSOCKET] Client error (ID: %u)\n", client->id());
         unregisterClient(client->id());
 
-    } else if (type == WS_EVT_PONG) {
+    } else if (type == WS_EVT_PONG || type == WS_EVT_PING) {
         markActivity(client->id());
 
     } else if (type == WS_EVT_DATA) {
@@ -388,6 +389,7 @@ void initWebInterface() {
     if (!WiFi.softAP(SSID_NAME, SSID_PASS, 1, 0, MAX_SOFTAP_CONNECTIONS)) {
         WebLog.print("[ERROR] Failed to start SoftAP\n");
     }
+    WiFi.setSleep(false);
 
     WebLog.printf("[WEB] SoftAP active. SSID: %s | IP: %s | Max stations: %u\n",
                   SSID_NAME, WiFi.softAPIP().toString().c_str(), MAX_SOFTAP_CONNECTIONS);
@@ -512,6 +514,15 @@ void cleanupWebInterface() {
 
     const uint32_t now = millis();
     const uint32_t freeHeap = ESP.getFreeHeap();
+
+    static uint32_t lastPingMs = 0;
+    if (now - lastPingMs >= PING_INTERVAL_MS) {
+        lastPingMs = now;
+        if (ws.count() > 0) {
+            std::lock_guard<std::mutex> lock(wsBroadcastMutex);
+            ws.pingAll(PING_PAYLOAD, sizeof(PING_PAYLOAD) - 1);
+        }
+    }
 
     for (AsyncWebSocketClient& client : ws.getClients()) {
         if (client.status() != WS_CONNECTED) {
