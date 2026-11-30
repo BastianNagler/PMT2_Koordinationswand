@@ -8,7 +8,7 @@
 #include <array>
 
 /** Maximum number of log lines retained in the ring buffer. */
-inline constexpr size_t MAX_LOG_LINES = 50;
+inline constexpr size_t MAX_LOG_LINES = 500;
 
 /** Maximum length of a single log message including timestamp and null terminator. */
 inline constexpr size_t MAX_LOG_LINE_LEN = 128;

@@ -32,6 +32,32 @@ static void webTask(void* pvParameters);
 static void ledTask(void* pvParameters);
 static void heartbeatTask(void* pvParameters);
 
+static const char* resetReasonToStr(const esp_reset_reason_t reason) {
+    switch (reason) {
+        case ESP_RST_POWERON:  return "POWERON";
+        case ESP_RST_SW:       return "SW_RESET";
+        case ESP_RST_PANIC:    return "PANIC";
+        case ESP_RST_INT_WDT:  return "INT_WDT";
+        case ESP_RST_TASK_WDT: return "TASK_WDT";
+        case ESP_RST_WDT:      return "OTHER_WDT";
+        case ESP_RST_BROWNOUT: return "BROWNOUT";
+        case ESP_RST_USB:      return "USB";
+        default:               return "OTHER";
+    }
+}
+
+static const char* gameStateToStr(const GameState state) {
+    switch (state) {
+        case IDLE:        return "IDLE";
+        case START_ANIM:  return "START_ANIM";
+        case PLAYING:     return "PLAYING";
+        case RIPPLE_ANIM: return "RIPPLE_ANIM";
+        case GAME_OVER:   return "GAME_OVER";
+        case COOLDOWN:    return "COOLDOWN";
+        default:          return "UNKNOWN";
+    }
+}
+
 /**
  * Panic handler invoked on unrecoverable CPU fault to illuminate red status indication.
  *
@@ -47,12 +73,19 @@ void setup() {
     Serial.setTxBufferSize(1024);
     Serial.begin(115200);
 
-    WebLog.println("[SETUP] Booting cWall ESP32-S3...");
+    const esp_reset_reason_t resetReason = esp_reset_reason();
+    WebLog.printf("[SETUP] Booting cWall ESP32-S3 | Reset=%s (%d) | CPU=%u MHz | Heap=%u/%u B | PSRAM=%u/%u B\n",
+                  resetReasonToStr(resetReason), static_cast<int>(resetReason),
+                  ESP.getCpuFreqMHz(), ESP.getFreeHeap(), ESP.getHeapSize(),
+                  ESP.getFreePsram(), ESP.getPsramSize());
+    WebLog.printf("[SETUP] Pins: I2C(SDA=%u, SCL=%u, %lu Hz, RST=%u) IRQ=[%u,%u] S16=%u\n",
+                  I2C_SDA_PIN, I2C_SCL_PIN, static_cast<unsigned long>(I2C_FREQ_HZ), IO_EXPANDER_RESET_PIN,
+                  IO_EXPANDER_IRQ_PINS[0], IO_EXPANDER_IRQ_PINS[1], SENSOR_16_OVERRIDE_PIN);
 
     if (!LittleFS.begin(true)) {
-        WebLog.println("[ERROR] LittleFS mounting failed at boot");
+        WebLog.print("[ERROR] LittleFS mounting failed at boot\n");
     } else {
-        WebLog.println("[SETUP] LittleFS mounted successfully");
+        WebLog.print("[SETUP] LittleFS mounted successfully\n");
     }
 
     recoverI2CBus(I2C_SDA_PIN, I2C_SCL_PIN);
@@ -89,14 +122,14 @@ void setup() {
         WebLog.printf("[ERROR] Failed to create Web Task (err: %d)\n", ret);
     }
 
-    WebLog.println("[SETUP] Initialization completed, all tasks dispatched");
+    WebLog.print("[SETUP] Initialization completed, all tasks dispatched\n");
 }
 
 /**
  * High-priority input polling task scanning I/O expanders and discrete inputs.
  */
 static void inputTask(void* pvParameters) {
-    WebLog.println("[TASK] Input Task running on Core 1");
+    WebLog.print("[TASK] Input Task running on Core 1\n");
     static IO_Expander expanders(NUM_IO_EXPANDER, IO_EXPANDER_ADDRESSES, IO_EXPANDER_IRQ_PINS);
 
     if (!expanders.init()) {
@@ -112,28 +145,28 @@ static void inputTask(void* pvParameters) {
         WebLog.printf("[WDT] [INFO] Input Task TWDT not active (0x%X)\n", wdtErr);
     }
 
+    bool lastSensor16 = false;
+
     while (true) {
         if (!expanders.read(sensorState, NUM_FIELDS)) {
-            WebLog.println("[ERROR] IO-Expander read fault, initiating bus recovery");
-            heartbeat.setError();
+            WebLog.print("[ERROR] IO-Expander read fault, initiating bus recovery\n");
             if (expanders.resetAndReinit()) {
-                WebLog.println("[IO-EXPANDER] Expanders reset and re-initialized");
+                WebLog.print("[IO-EXPANDER] Expanders reset and re-initialized\n");
             } else {
-                WebLog.println("[ERROR] Failed to restore expanders after reset");
+                WebLog.print("[ERROR] Failed to restore expanders after reset\n");
+                heartbeat.setError();
             }
         }
 
         // Apply hardware errata reading for sensor 16
         if (NUM_FIELDS >= 17) {
-            sensorState.setPressed(16, digitalRead(SENSOR_16_OVERRIDE_PIN) == HIGH);
-        }
-
-        // Mirror onboard BOOT push-button to sensor box 0 for hardware-less desk testing
-        const bool bootPressed = (digitalRead(ONBOARD_BOOT_BUTTON_PIN) == LOW);
-        if (bootPressed) {
-            sensorState.setPressed(0, true);
-        } else if (heartbeat.getError()) {
-            sensorState.setPressed(0, false);
+            const bool s16Pressed = (digitalRead(SENSOR_16_OVERRIDE_PIN) == HIGH);
+            if (s16Pressed != lastSensor16) {
+                WebLog.printf("[INPUT] Box 16 Override (GPIO %u) -> %s\n",
+                              SENSOR_16_OVERRIDE_PIN, s16Pressed ? "PRESSED" : "RELEASED");
+                lastSensor16 = s16Pressed;
+            }
+            sensorState.setPressed(16, s16Pressed);
         }
 
         esp_task_wdt_reset();
@@ -145,7 +178,7 @@ static void inputTask(void* pvParameters) {
  * Core game task calculating transitions and animations at 100 Hz.
  */
 static void gameTask(void* pvParameters) {
-    WebLog.println("[TASK] Game Task running on Core 1");
+    WebLog.print("[TASK] Game Task running on Core 1 \n");
     const esp_err_t wdtErr = esp_task_wdt_add(nullptr);
     if (wdtErr != ESP_OK) {
         WebLog.printf("[WDT] [INFO] Game Task TWDT not active (0x%X)\n", wdtErr);
@@ -165,7 +198,7 @@ static void gameTask(void* pvParameters) {
  * Networking task hosting the SoftAP web server and WebSocket broadcaster.
  */
 static void webTask(void* pvParameters) {
-    WebLog.println("[TASK] Web Task running on Core 0");
+    WebLog.print("[TASK] Web Task running on Core 0\n");
     const esp_err_t wdtErr = esp_task_wdt_add(nullptr);
     if (wdtErr != ESP_OK) {
         WebLog.printf("[WDT] [INFO] Web Task TWDT not active (0x%X)\n", wdtErr);
@@ -214,7 +247,7 @@ static void webTask(void* pvParameters) {
  * High-priority display task rendering the frame buffer to physical WS2812 strips.
  */
 static void ledTask(void* pvParameters) {
-    WebLog.println("[TASK] LED Task running on Core 1");
+    WebLog.print("[TASK] LED Task running on Core 1\n");
     const esp_err_t wdtErr = esp_task_wdt_add(nullptr);
     if (wdtErr != ESP_OK) {
         WebLog.printf("[WDT] [INFO] LED Task TWDT not active (0x%X)\n", wdtErr);
@@ -234,14 +267,31 @@ static void ledTask(void* pvParameters) {
  * Low-priority task driving the heartbeat status LED.
  */
 static void heartbeatTask(void* pvParameters) {
-    WebLog.println("[TASK] Heartbeat Task running on Core 1");
+    WebLog.print("[TASK] Heartbeat Task running on Core 1\n");
+    const esp_err_t wdtErr = esp_task_wdt_add(nullptr);
+    if (wdtErr != ESP_OK) {
+        WebLog.printf("[WDT] [INFO] Heartbeat Task TWDT not active (0x%X)\n", wdtErr);
+    }
+
     while (true) {
         heartbeat.update();
+        esp_task_wdt_reset();
         vTaskDelay(pdMS_TO_TICKS(30));
     }
 }
 
 void loop() {
     vTaskDelay(pdMS_TO_TICKS(5000));
-    WebLog.printf("[SYSTEM] Free Heap: %u bytes\n", ESP.getFreeHeap());
+    uint32_t activeMask = 0;
+    for (uint8_t i = 0; i < NUM_FIELDS && i < 32; ++i) {
+        if (sensorState.isPressed(i)) {
+            activeMask |= (1UL << i);
+        }
+    }
+    WebLog.printf("[SYSTEM] State=%s | Sensors=0x%08lX | Err=%u | Heap=%u B (min=%u B) | AP Stations=%u\n",
+                  gameStateToStr(gameInstance.getGameState()),
+                  static_cast<unsigned long>(activeMask),
+                  heartbeat.getError() ? 1U : 0U,
+                  ESP.getFreeHeap(), ESP.getMinFreeHeap(),
+                  WiFi.softAPgetStationNum());
 }

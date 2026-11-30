@@ -15,14 +15,14 @@ void HighscoreManager::load() {
             const size_t bytesRead = file.read(reinterpret_cast<uint8_t*>(highscores60.data()), sizeof(highscores60));
             file.close();
             if (bytesRead == sizeof(highscores60)) {
-                WebLog.println("[HIGHSCORE] Loaded highscores from LittleFS");
+                WebLog.print("[HIGHSCORE] Loaded highscores from LittleFS\n");
             } else {
-                WebLog.println("[HIGHSCORE] File corrupt, re-initializing defaults");
+                WebLog.print("[HIGHSCORE] File corrupt, re-initializing defaults\n");
                 highscores60.fill({});
             }
         }
     } else {
-        WebLog.println("[HIGHSCORE] No persistent file found, initializing defaults");
+        WebLog.print("[HIGHSCORE] No persistent file found, initializing defaults\n");
         highscores60.fill({});
     }
 
@@ -38,7 +38,7 @@ void HighscoreManager::reset60sHighscore() {
     std::lock_guard<std::recursive_mutex> lock(mtx);
     highscores60.fill({});
     dirty60 = true;
-    WebLog.println("[HIGHSCORE] Successfully reset 60s highscores");
+    WebLog.print("[HIGHSCORE] Successfully reset 60s highscores\n");
 }
 
 void HighscoreManager::flushIfDirty() {
@@ -57,12 +57,12 @@ void HighscoreManager::flushIfDirty() {
         const size_t written = file.write(reinterpret_cast<const uint8_t*>(snapshot.data()), sizeof(snapshot));
         file.close();
         if (written == sizeof(snapshot)) {
-            WebLog.println("[HIGHSCORE] Flushed 60s highscores to LittleFS");
+            WebLog.print("[HIGHSCORE] Flushed 60s highscores to LittleFS\n");
             return;
         }
     }
 
-    WebLog.println("[ERROR] Failed to write highscores to LittleFS");
+    WebLog.print("[ERROR] Failed to write highscores to LittleFS\n");
     std::lock_guard<std::recursive_mutex> lock(mtx);
     dirty60 = true;
 }
@@ -104,7 +104,7 @@ void HighscoreManager::updateHighscoreName(const int index, const char* const ne
         return;
     }
     if (newName == nullptr) {
-        WebLog.println("[ERROR] Highscore name update failed: name pointer is null");
+        WebLog.print("[ERROR] Highscore name update failed: name pointer is null\n");
         return;
     }
 

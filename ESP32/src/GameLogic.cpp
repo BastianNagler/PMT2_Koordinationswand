@@ -47,6 +47,9 @@ void GameLogic::set_next_target(const uint8_t player) {
     *currentTarget = nextField;
     *lastTarget = nextField;
     leds.set_rgb(targetColor, *currentTarget);
+    WebLog.printf("[GAME] P%u target -> Box %u (R%u C%u, #%06lX)\n",
+                  player, *currentTarget, *currentTarget / NUM_COLUMNS, *currentTarget % NUM_COLUMNS,
+                  static_cast<unsigned long>(targetColor & 0xFFFFFF));
 }
 
 void GameLogic::run(const uint32_t currentTime) {
@@ -97,7 +100,7 @@ void GameLogic::handleIdleState(const uint32_t currentTime) {
         if (pressed0) {
             currentMode = SINGLE_PLAYER;
             lastP1 = 0;
-            WebLog.println("[GAME] Start Singleplayer (button 0)");
+            WebLog.print("[GAME] Start Singleplayer (button 0)\n");
         } else {
             currentMode = MULTI_PLAYER;
             WebLog.printf("[GAME] Start Multiplayer (button %d)\n", pressed7 ? 7 : 15);
@@ -134,12 +137,15 @@ void GameLogic::handleStartAnimState(const uint32_t currentTime) {
         }
 
         gameState = PLAYING;
+        WebLog.printf("[GAME] Countdown complete -> PLAYING (mode=%s, duration=%lu ms)\n",
+                      (currentMode == SINGLE_PLAYER) ? "SINGLE" : "MULTI",
+                      static_cast<unsigned long>(activeMatchDurationMs));
     }
 }
 
 void GameLogic::handlePlayingState(const uint32_t currentTime) {
     if (isGameAbortRequested()) {
-        WebLog.println("[GAME] Game aborted by user");
+        WebLog.print("[GAME] Game aborted by user\n");
         gameState = GAME_OVER;
         return;
     }
@@ -152,6 +158,8 @@ void GameLogic::handlePlayingState(const uint32_t currentTime) {
     if (targetP1 < NUM_FIELDS && sensors.isPressed(targetP1)) {
         scoreP1 += 1;
         leds.set_rgb(COLOR_OFF, targetP1);
+        WebLog.printf("[GAME] P1 HIT Box %u -> Score P1=%u (elapsed=%lu ms)\n",
+                      targetP1, scoreP1, static_cast<unsigned long>(currentTime - gameStartTime));
 
         gameState = RIPPLE_ANIM;
         animationStartTime = currentTime;
@@ -163,6 +171,8 @@ void GameLogic::handlePlayingState(const uint32_t currentTime) {
     if (currentMode == MULTI_PLAYER && targetP2 < NUM_FIELDS && sensors.isPressed(targetP2)) {
         scoreP2 += 1;
         leds.set_rgb(COLOR_OFF, targetP2);
+        WebLog.printf("[GAME] P2 HIT Box %u -> Score P1=%u P2=%u (elapsed=%lu ms)\n",
+                      targetP2, scoreP1, scoreP2, static_cast<unsigned long>(currentTime - gameStartTime));
 
         gameState = RIPPLE_ANIM;
         animationStartTime = currentTime;
@@ -251,6 +261,7 @@ void GameLogic::handleCooldownState(const uint32_t currentTime) {
 
         activeMatchDurationMs = settings.gameDurationMs;
         gameState = IDLE;
+        WebLog.print("[GAME] Cooldown complete -> IDLE (ready: Box 0=Single, Box 7/15=Multi)\n");
     }
 }
 
@@ -374,4 +385,10 @@ void GameLogic::setColors(const uint32_t startAnim, const uint32_t p1, const uin
     settings.colorP2 = p2;
     settings.colorP1Ripple = p1Ripple;
     settings.colorP2Ripple = p2Ripple;
+    WebLog.printf("[GAME] Colors set: Start=#%06lX P1=#%06lX P2=#%06lX Ripple1=#%06lX Ripple2=#%06lX\n",
+                  static_cast<unsigned long>(startAnim & 0xFFFFFF),
+                  static_cast<unsigned long>(p1 & 0xFFFFFF),
+                  static_cast<unsigned long>(p2 & 0xFFFFFF),
+                  static_cast<unsigned long>(p1Ripple & 0xFFFFFF),
+                  static_cast<unsigned long>(p2Ripple & 0xFFFFFF));
 }

@@ -12,6 +12,6 @@ void HeartbeatLED::update() {
 }
 
 void HeartbeatLED::setError() {
-    WebLog.println("[HEARTBEAT] System error flagged");
+    WebLog.print("[HEARTBEAT] System error flagged\n");
     hasError.store(true);
 }

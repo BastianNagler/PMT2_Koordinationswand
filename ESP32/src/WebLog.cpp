@@ -40,12 +40,15 @@ void WebLogClass::appendChar(const uint8_t c) {
                                      static_cast<unsigned long>(ms % 1000));
         if (written > 0 && static_cast<size_t>(written) < sizeof(currentLine)) {
             currentLineLen = static_cast<size_t>(written);
+            Serial.write(reinterpret_cast<const uint8_t*>(currentLine), currentLineLen);
         }
     }
 
     if (c == '\n') {
+        Serial.write("\r\n", 2);
         commitCurrentLine();
     } else if (c != '\r') {
+        Serial.write(c);
         if (currentLineLen + 1 < sizeof(currentLine)) {
             currentLine[currentLineLen++] = static_cast<char>(c);
         } else {
@@ -56,7 +59,6 @@ void WebLogClass::appendChar(const uint8_t c) {
 
 size_t WebLogClass::write(const uint8_t c) {
     std::lock_guard<std::mutex> lock(logMutex);
-    Serial.write(c);
     appendChar(c);
     return 1;
 }
@@ -67,8 +69,6 @@ size_t WebLogClass::write(const uint8_t* const buffer, const size_t size) {
     }
 
     std::lock_guard<std::mutex> lock(logMutex);
-    Serial.write(buffer, size);
-
     for (size_t i = 0; i < size; ++i) {
         appendChar(buffer[i]);
     }
@@ -118,7 +118,7 @@ void WebLogClass::flushPendingLogs(const LogSubscriberFilter filter) {
             serializeJson(doc, output);
 
             for (AsyncWebSocketClient& client : wsTarget->getClients()) {
-                if (client.status() == WS_CONNECTED) {
+                if (client.status() == WS_CONNECTED && client.queueLen() < 8) {
                     if (filter == nullptr || filter(client.id())) {
                         client.text(output);
                     }

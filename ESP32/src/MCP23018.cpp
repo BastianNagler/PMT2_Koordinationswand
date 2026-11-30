@@ -20,6 +20,13 @@ static void IRAM_ATTR irqHandler(void* const arg) {
     }
 }
 
+static void logFinalInitErrorIfExhausted(const uint8_t addr, const uint8_t irqPin, const uint8_t attempts) {
+    if (attempts >= MAX_CONNECTION_ATTEMPTS) {
+        WebLog.printf("[ERROR] MCP23018 (0x%02X, IRQ=%u) final failure: not found after %u attempts, skipping expander\n",
+                      addr, irqPin, MAX_CONNECTION_ATTEMPTS);
+    }
+}
+
 MCP23018::MCP23018() : i2cAddress(0), interruptPin(0), needsRead(false) {}
 
 MCP23018::MCP23018(const uint8_t i2cAddress, const uint8_t interruptPin)
@@ -32,12 +39,14 @@ bool MCP23018::init() {
     Wire.beginTransmission(i2cAddress);
     const uint8_t pingErr = Wire.endTransmission();
     if (pingErr != 0) {
-        WebLog.printf("[ERROR] MCP23018 (0x%02X) not found: %s (%d)\n",
-                       i2cAddress, getI2CErrorStr(pingErr), pingErr);
+        WebLog.printf("[ERROR] MCP23018 (0x%02X, IRQ=%u) not found: %s (%d) (attempt %u/%u)\n",
+                       i2cAddress, interruptPin, getI2CErrorStr(pingErr), pingErr,
+                       initAttempts, MAX_CONNECTION_ATTEMPTS);
+        logFinalInitErrorIfExhausted(i2cAddress, interruptPin, initAttempts);
         return false;
     }
 
-    WebLog.printf("[IO-EXPANDER] MCP23018 (0x%02X) connected\n", i2cAddress);
+    WebLog.printf("[IO-EXPANDER] MCP23018 (0x%02X, IRQ=%u) connected\n", i2cAddress, interruptPin);
 
     Wire.beginTransmission(i2cAddress);
     Wire.write(MCP23018Registers::IODIRA);
@@ -65,14 +74,18 @@ bool MCP23018::init() {
 
     const uint8_t configErr = Wire.endTransmission();
     if (configErr != 0) {
-        WebLog.printf("[ERROR] MCP23018 (0x%02X) configuration failed: %s (%d)\n",
-                       i2cAddress, getI2CErrorStr(configErr), configErr);
+        WebLog.printf("[ERROR] MCP23018 (0x%02X, IRQ=%u) configuration failed: %s (%d) (attempt %u/%u)\n",
+                       i2cAddress, interruptPin, getI2CErrorStr(configErr), configErr,
+                       initAttempts, MAX_CONNECTION_ATTEMPTS);
+        logFinalInitErrorIfExhausted(i2cAddress, interruptPin, initAttempts);
         return false;
     }
 
     uint16_t dummy = 0;
     if (!read(dummy)) {
-        WebLog.printf("[ERROR] MCP23018 (0x%02X) initial read failed\n", i2cAddress);
+        WebLog.printf("[ERROR] MCP23018 (0x%02X, IRQ=%u) initial read failed (attempt %u/%u)\n",
+                       i2cAddress, interruptPin, initAttempts, MAX_CONNECTION_ATTEMPTS);
+        logFinalInitErrorIfExhausted(i2cAddress, interruptPin, initAttempts);
         return false;
     }
     asm volatile("" : : "g"(dummy) : "memory");
@@ -80,8 +93,11 @@ bool MCP23018::init() {
     pinMode(interruptPin, INPUT);
     attachInterruptArg(digitalPinToInterrupt(interruptPin), irqHandler, this, RISING);
 
+    initAttempts = 0;
     initialized = true;
     needsRead = true;
+    WebLog.printf("[IO-EXPANDER] MCP23018 (0x%02X, IRQ=%u) initialized, initial GPIO=0x%04X\n",
+                   i2cAddress, interruptPin, dummy);
     return true;
 }
 
@@ -92,9 +108,10 @@ bool MCP23018::read(uint16_t& data) {
     Wire.write(MCP23018Registers::GPIOA);
     const uint8_t writeErr = Wire.endTransmission();
     if (writeErr != 0) {
+        initialized = false;
         needsRead = true;
-        WebLog.printf("[ERROR] MCP23018 (0x%02X) register select failed: %s (%d)\n",
-                       i2cAddress, getI2CErrorStr(writeErr), writeErr);
+        WebLog.printf("[ERROR] MCP23018 (0x%02X) register select failed: %s (%d) [IRQ=%d]\n",
+                       i2cAddress, getI2CErrorStr(writeErr), writeErr, digitalRead(interruptPin));
         return false;
     }
 
@@ -106,8 +123,9 @@ bool MCP23018::read(uint16_t& data) {
         return true;
     }
 
+    initialized = false;
     needsRead = true;
-    WebLog.printf("[ERROR] MCP23018 (0x%02X) read failed: expected 2 bytes, got %d\n",
-                   i2cAddress, bytesReceived);
+    WebLog.printf("[ERROR] MCP23018 (0x%02X) read failed: expected 2 bytes, got %d [IRQ=%d]\n",
+                   i2cAddress, bytesReceived, digitalRead(interruptPin));
     return false;
 }

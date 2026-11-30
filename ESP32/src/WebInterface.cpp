@@ -337,14 +337,14 @@ static void onEvent(AsyncWebSocket* const serverInstance, AsyncWebSocketClient* 
                         gameInstance.setColors(newSettings.colorStartAnim, newSettings.colorP1,
                                                newSettings.colorP2, newSettings.colorP1Ripple,
                                                newSettings.colorP2Ripple);
-                        WebLog.println("[WEB] Applied new configuration settings");
+                        WebLog.print("[WEB] Applied new configuration settings\n");
                     } else if (strcmp(action, "reset_highscore") == 0) {
                         gameInstance.reset60sHighscore();
                         notifyGameOver();
                     }
                 }
             } else {
-                WebLog.println("[ERROR] Failed to deserialize WebSocket JSON packet");
+                WebLog.print("[ERROR] Failed to deserialize WebSocket JSON packet\n");
             }
         }
     }
@@ -355,7 +355,7 @@ void initWebInterface() {
 
     const bool hasIndexHtml = LittleFS.exists("/index.html");
     if (!hasIndexHtml) {
-        WebLog.println("[WARNING] /index.html not found on LittleFS. Serving fallback page.");
+        WebLog.print("[WARNING] /index.html not found on LittleFS. Serving fallback page.\n");
     }
 
     WiFi.persistent(false);
@@ -383,21 +383,21 @@ void initWebInterface() {
     });
 
     if (!WiFi.softAPConfig(localIP, localGW, localSN)) {
-        WebLog.println("[ERROR] Failed to configure SoftAP IP address");
+        WebLog.print("[ERROR] Failed to configure SoftAP IP address\n");
     }
     if (!WiFi.softAP(SSID_NAME, SSID_PASS, 1, 0, MAX_SOFTAP_CONNECTIONS)) {
-        WebLog.println("[ERROR] Failed to start SoftAP");
+        WebLog.print("[ERROR] Failed to start SoftAP\n");
     }
 
     WebLog.printf("[WEB] SoftAP active. SSID: %s | IP: %s | Max stations: %u\n",
                   SSID_NAME, WiFi.softAPIP().toString().c_str(), MAX_SOFTAP_CONNECTIONS);
 
     dnsServer.start(53, "*", localIP);
-    WebLog.println("[WEB] DNS server started: resolving all hostnames to SoftAP IP");
+    WebLog.print("[WEB] DNS server started: resolving all hostnames to SoftAP IP\n");
 
     if (MDNS.begin("cwall")) {
         MDNS.addService("http", "tcp", 80);
-        WebLog.println("[WEB] mDNS responder started: http://cwall.local");
+        WebLog.print("[WEB] mDNS responder started: http://cwall.local\n");
     }
 
     ws.onEvent(onEvent);
@@ -501,7 +501,7 @@ void initWebInterface() {
     });
 
     server.begin();
-    WebLog.println("[WEB] Webserver listening on port 80");
+    WebLog.print("[WEB] Webserver listening on port 80\n");
 }
 
 void cleanupWebInterface() {

@@ -40,6 +40,11 @@ void LED_Driver::init() {
     if (ONBOARD_LED_MIRRORS_BOX_0) {
         ws2812Write(HEARTBEAT_LED_PIN, 0x000000);
     }
+
+    WebLog.printf("[LED] Matrix %ux%u (%u boxes, %u LEDs) | Pins=[%u,%u,%u,%u] EN=%u Brightness=%u MaxPower=5V/60000mA MirrorBox0=%u\n",
+                  NUM_ROWS, NUM_COLUMNS, NUM_FIELDS, NUM_LEDS,
+                  LED_DRIVER_0_PIN, LED_DRIVER_1_PIN, LED_DRIVER_2_PIN, LED_DRIVER_3_PIN,
+                  LED_DATA_EN_PIN, MAX_BRIGHTNESS, ONBOARD_LED_MIRRORS_BOX_0);
 }
 
 bool LED_Driver::show(const bool force) {
