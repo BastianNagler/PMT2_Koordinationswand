@@ -33,8 +33,13 @@ MCP23018::MCP23018(const uint8_t i2cAddress, const uint8_t interruptPin)
     : i2cAddress(i2cAddress), interruptPin(interruptPin), needsRead(false) {}
 
 bool MCP23018::init() {
+    if (hasExhaustedAttempts()) {
+        return false;
+    }
+
     initialized = false;
     needsRead = false;
+    ++initAttempts;
 
     Wire.beginTransmission(i2cAddress);
     const uint8_t pingErr = Wire.endTransmission();

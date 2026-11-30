@@ -30,6 +30,7 @@ class MCP23018 {
 private:
     uint8_t i2cAddress = 0;
     uint8_t interruptPin = 0;
+    uint8_t initAttempts = 0;
     bool initialized = false;
 
 public:
@@ -90,5 +91,14 @@ public:
      */
     bool isInitialized() const {
         return initialized;
+    }
+
+    /**
+     * Checks whether this expander has exhausted all `MAX_CONNECTION_ATTEMPTS` initialization tries.
+     *
+     * @return `true` if permanently skipped after `MAX_CONNECTION_ATTEMPTS` failures, `false` otherwise.
+     */
+    bool hasExhaustedAttempts() const {
+        return !initialized && initAttempts >= MAX_CONNECTION_ATTEMPTS;
     }
 };

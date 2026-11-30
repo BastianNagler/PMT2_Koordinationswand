@@ -14,6 +14,10 @@ IO_Expander::IO_Expander(const uint8_t num_io_exp, const uint8_t* const addresse
 bool IO_Expander::init() {
     bool allInitialized = true;
     for (uint8_t i = 0; i < num_io_exp; i++) {
+        if (io_exp[i].hasExhaustedAttempts()) {
+            allInitialized = false;
+            continue;
+        }
         if (!io_exp[i].init()) {
             allInitialized = false;
         }
@@ -30,7 +34,10 @@ bool IO_Expander::read(SensorState& sensorState, const uint8_t numFields) {
 
     for (uint8_t i = 0; i < num_io_exp; i++) {
         if (!io_exp[i].isInitialized()) {
-            continue;
+            if (io_exp[i].hasExhaustedAttempts()) {
+                continue;
+            }
+            return false;
         }
         const bool byIsr = io_exp[i].needsRead;
         const bool byLvl = (digitalRead(io_exp[i].getInterruptPin()) == HIGH);
