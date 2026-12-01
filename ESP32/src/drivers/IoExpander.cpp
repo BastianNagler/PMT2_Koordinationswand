@@ -1,9 +1,9 @@
-#include "ioExpander.h"
-#include "WebLog.h"
+#include "drivers/IoExpander.h"
+#include "web/WebLog.h"
 
 static constexpr uint8_t FALLBACK_POLL_TICKS = 5;
 
-IO_Expander::IO_Expander(const uint8_t num_io_exp, const uint8_t* const addresses, const uint8_t* const irq_pins)
+IoExpander::IoExpander(const uint8_t num_io_exp, const uint8_t* const addresses, const uint8_t* const irq_pins)
     : num_io_exp(num_io_exp)
 {
     for (uint8_t i = 0; i < num_io_exp; i++) {
@@ -11,7 +11,13 @@ IO_Expander::IO_Expander(const uint8_t num_io_exp, const uint8_t* const addresse
     }
 }
 
-bool IO_Expander::init() {
+bool IoExpander::init() {
+    if constexpr (ENABLE_SENSOR_16_ERRATA && SENSOR_16_OVERRIDE_FIELD < NUM_FIELDS) {
+        pinMode(SENSOR_16_OVERRIDE_PIN, INPUT);
+        WebLog.printf("[IO-EXPANDER] Errata active: Box %u routed to GPIO %u\n",
+                      SENSOR_16_OVERRIDE_FIELD, SENSOR_16_OVERRIDE_PIN);
+    }
+
     bool allInitialized = true;
     for (uint8_t i = 0; i < num_io_exp; i++) {
         if (io_exp[i].hasExhaustedAttempts()) {
@@ -25,7 +31,19 @@ bool IO_Expander::init() {
     return allInitialized;
 }
 
-bool IO_Expander::read(SensorState& sensorState, const uint8_t numFields) {
+bool IoExpander::read(SensorState& sensorState, const uint8_t numFields) {
+    if constexpr (ENABLE_SENSOR_16_ERRATA) {
+        if (SENSOR_16_OVERRIDE_FIELD < numFields) {
+            const bool s16Pressed = (digitalRead(SENSOR_16_OVERRIDE_PIN) == HIGH);
+            if (s16Pressed != sensorState.isPressed(SENSOR_16_OVERRIDE_FIELD)) {
+                WebLog.printf("[INPUT] Box %u Override (GPIO %u) -> %s\n",
+                              SENSOR_16_OVERRIDE_FIELD, SENSOR_16_OVERRIDE_PIN,
+                              s16Pressed ? "PRESSED" : "RELEASED");
+                sensorState.setPressed(SENSOR_16_OVERRIDE_FIELD, s16Pressed);
+            }
+        }
+    }
+
     // Periodic 50 ms fallback poll and active-high INT level check recover stuck MCP23018 interrupts
     const bool forcePoll = (++pollTicks >= FALLBACK_POLL_TICKS);
     if (forcePoll) {
@@ -50,7 +68,8 @@ bool IO_Expander::read(SensorState& sensorState, const uint8_t numFields) {
 
             for (uint8_t j = 0; j < NUM_IO_PER_EXPANDER; j++) {
                 const uint8_t fieldIndex = static_cast<uint8_t>(i * NUM_IO_PER_EXPANDER + j);
-                if (fieldIndex < numFields && fieldIndex != 16) {
+                const bool isOverridden = ENABLE_SENSOR_16_ERRATA && (fieldIndex == SENSOR_16_OVERRIDE_FIELD);
+                if (fieldIndex < numFields && !isOverridden) {
                     const bool pressed = (state & (1U << j)) != 0;
                     if (pressed != sensorState.isPressed(fieldIndex)) {
                         WebLog.printf("[INPUT] Box %2u (R%u C%u | Exp %u Pin %2u, 0x%02X) -> %s [trig=%s, raw=0x%04X]\n",
@@ -66,7 +85,7 @@ bool IO_Expander::read(SensorState& sensorState, const uint8_t numFields) {
     return true;
 }
 
-bool IO_Expander::resetAndReinit() {
+bool IoExpander::resetAndReinit() {
     pinMode(IO_EXPANDER_RESET_PIN, OUTPUT);
     digitalWrite(IO_EXPANDER_RESET_PIN, LOW);
     vTaskDelay(pdMS_TO_TICKS(10));

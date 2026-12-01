@@ -4,10 +4,10 @@
 #include <array>
 #include <cstdint>
 #include <mutex>
-#include "HighscoreManager.h"
-#include "SensorState.h"
 #include "config.h"
-#include "leds.h"
+#include "drivers/LedDriver.h"
+#include "game/HighscoreManager.h"
+#include "game/SensorState.h"
 
 // ============================================================================
 // Standard Color Definitions (24-bit 0x00RRGGBB)
@@ -48,7 +48,7 @@ enum GameMode {
  * Configurable game settings adjustable via the web dashboard.
  */
 struct GameSettings {
-    uint32_t gameDurationMs = 60000;
+    uint32_t gameDurationMs = DEFAULT_MATCH_DURATION_MS;
     bool autoStartEnabled = AUTO_START_GAME;
     uint32_t autoStartIntervalMs = AUTO_START_INTERVAL_MS;
     uint32_t colorStartAnim = COLOR_GREEN;
@@ -64,13 +64,13 @@ struct GameSettings {
 class GameLogic {
 private:
     const SensorState& sensors;
-    LED_Driver& leds;
+    LedDriver& leds;
     HighscoreManager highscoreManager;
 
     mutable std::mutex stateMutex;
 
     GameSettings settings;
-    uint32_t activeMatchDurationMs = 60000;
+    uint32_t activeMatchDurationMs = DEFAULT_MATCH_DURATION_MS;
     uint32_t pendingDurationMs = 0;
 
     GameState gameState = IDLE;
@@ -115,7 +115,7 @@ public:
      * @param[in] sensorState Reference to the thread-safe sensor state container.
      * @param[in] ledDriver Reference to the hardware LED driver.
      */
-    GameLogic(const SensorState& sensorState, LED_Driver& ledDriver);
+    GameLogic(const SensorState& sensorState, LedDriver& ledDriver);
 
     ~GameLogic() = default;
     GameLogic(const GameLogic&) = delete;

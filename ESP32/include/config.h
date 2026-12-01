@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <cstddef>
 
@@ -79,6 +80,12 @@ inline constexpr uint32_t I2C_FREQ_HZ = 400000;
 /** Hardware reset GPIO pin for both MCP23018 expanders. */
 inline constexpr uint8_t IO_EXPANDER_RESET_PIN = 12;
 
+/** Enables the PCB trace errata bypass routing sensor box 16 to a discrete GPIO (`false` once PCB is fixed). */
+inline constexpr bool ENABLE_SENSOR_16_ERRATA = true;
+
+/** Logical field index routed to a discrete GPIO due to PCB trace errata. */
+inline constexpr uint8_t SENSOR_16_OVERRIDE_FIELD = 16;
+
 /** Hardware errata bypass pin for sensor box 16. */
 inline constexpr uint8_t SENSOR_16_OVERRIDE_PIN = 18;
 
@@ -87,3 +94,62 @@ inline constexpr uint8_t IO_EXPANDER_ADDRESSES[NUM_IO_EXPANDER] = {0x20, 0x21};
 
 /** Interrupt GPIO input pins connected to the open-drain interrupt lines of each MCP23018. */
 inline constexpr uint8_t IO_EXPANDER_IRQ_PINS[NUM_IO_EXPANDER] = {10, 14};
+
+// ============================================================================
+// Game Rules & Animation Timings
+// ============================================================================
+
+/** Standard match duration in milliseconds used for persistent 60-second highscores. */
+inline constexpr uint32_t DEFAULT_MATCH_DURATION_MS = 60000;
+
+/** Minimum configurable match or auto-start duration in milliseconds. */
+inline constexpr uint32_t MIN_MATCH_DURATION_MS = 5000;
+
+/** Maximum configurable match or auto-start duration in milliseconds. */
+inline constexpr uint32_t MAX_MATCH_DURATION_MS = 600000;
+
+/** Post-match winner display cooldown duration in milliseconds. */
+inline constexpr uint32_t COOLDOWN_DURATION_MS = 5000;
+
+/** Blink toggle interval in milliseconds for start buttons in `IDLE` state. */
+inline constexpr uint32_t IDLE_BLINK_INTERVAL_MS = 500;
+
+/** Per-row illumination step interval in milliseconds during match countdown. */
+inline constexpr uint32_t START_ANIM_ROW_INTERVAL_MS = 500;
+
+/** Duration of a hit shockwave ripple animation in milliseconds. */
+inline constexpr uint32_t RIPPLE_ANIMATION_DURATION_MS = 150;
+
+/** Sensor field index starting a Singleplayer match in `IDLE` state. */
+inline constexpr uint8_t START_BUTTON_SINGLE = 0;
+
+/** Primary sensor field index starting a Multiplayer match in `IDLE` state. */
+inline constexpr uint8_t START_BUTTON_MULTI_PRIMARY = 7;
+
+/** Secondary sensor field index starting a Multiplayer match in `IDLE` state. */
+inline constexpr uint8_t START_BUTTON_MULTI_SECONDARY = 15;
+
+/** Simultaneous sensor combination required to abort an active match. */
+inline constexpr std::array<uint8_t, 4> ABORT_COMBO_FIELDS = {0, 1, 2, 3};
+
+// ============================================================================
+// Wi-Fi SoftAP & Web Server Configuration
+// ============================================================================
+
+/** Wi-Fi SoftAP network SSID broadcast by the wall controller. */
+inline constexpr const char* WIFI_AP_SSID = "C-Wall";
+
+/** WPA2 passphrase for the Wi-Fi SoftAP. */
+inline constexpr const char* WIFI_AP_PASS = "cwallpassword";
+
+/** mDNS hostname (`http://cwall.local`). */
+inline constexpr const char* WIFI_MDNS_HOSTNAME = "cwall";
+
+/** Wi-Fi 2.4 GHz radio channel used by the SoftAP. */
+inline constexpr uint8_t WIFI_AP_CHANNEL = 1;
+
+/** Maximum simultaneous Wi-Fi stations permitted on the SoftAP. */
+inline constexpr uint8_t MAX_SOFTAP_CONNECTIONS = 8;
+
+/** Maximum simultaneous active WebSocket clients permitted. */
+inline constexpr size_t MAX_WS_CLIENTS = 6;

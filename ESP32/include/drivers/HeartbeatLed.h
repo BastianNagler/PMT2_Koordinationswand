@@ -14,15 +14,15 @@
  * - Green organic pulse: Normal FreeRTOS multi-task operation.
  * - Red organic pulse: Error condition detected (bus fault, I/O failure).
  */
-class HeartbeatLED {
+class HeartbeatLed {
 private:
     std::atomic<bool> hasError{false};
 
 public:
-    HeartbeatLED() = default;
-    ~HeartbeatLED() = default;
-    HeartbeatLED(const HeartbeatLED&) = delete;
-    HeartbeatLED& operator=(const HeartbeatLED&) = delete;
+    HeartbeatLed() = default;
+    ~HeartbeatLed() = default;
+    HeartbeatLed(const HeartbeatLed&) = delete;
+    HeartbeatLed& operator=(const HeartbeatLed&) = delete;
 
     /**
      * Calculates sinusoidal pulse brightness and updates the onboard WS2812 status LED.

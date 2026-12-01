@@ -1,4 +1,4 @@
-#include "WebInterface.h"
+#include "web/WebInterface.h"
 #include <WiFi.h>
 #include <DNSServer.h>
 #include <ESPmDNS.h>
@@ -12,8 +12,9 @@
 #include <cstring>
 #include <mutex>
 
-#include "GameLogic.h"
-#include "WebLog.h"
+#include "config.h"
+#include "game/GameLogic.h"
+#include "web/WebLog.h"
 
 extern GameLogic gameInstance;
 
@@ -22,21 +23,16 @@ static AsyncWebSocket ws("/ws");
 static std::mutex wsBroadcastMutex;
 static DNSServer dnsServer;
 
-static constexpr const char* SSID_NAME = "C-Wall";
-static constexpr const char* SSID_PASS = "cwallpassword";
-
 static const IPAddress localIP(192, 168, 4, 1);
 static const IPAddress localGW(192, 168, 4, 1);
 static const IPAddress localSN(255, 255, 255, 0);
 
-inline constexpr size_t MAX_WS_CLIENTS = 6;
 inline constexpr uint32_t CLIENT_INACTIVITY_TIMEOUT_MS = 60000;
 inline constexpr uint32_t PING_INTERVAL_MS = 15000;
 static constexpr uint8_t PING_PAYLOAD[] = "ping";
 inline constexpr size_t MAX_CLIENT_QUEUE_LEN = 24;
 inline constexpr uint32_t MIN_SAFE_HEAP_BYTES = 24000;
 inline constexpr uint32_t CRITICAL_HEAP_BYTES = 16000;
-inline constexpr uint8_t MAX_SOFTAP_CONNECTIONS = 8;
 
 struct ClientMeta {
     uint32_t id = 0;
@@ -188,7 +184,7 @@ static String buildScoreJson(const uint8_t scoreP1, const uint8_t scoreP2) {
 }
 
 static String buildGameOverJson() {
-    const bool isDefaultTime = (gameInstance.getGameDurationMs() == 60000);
+    const bool isDefaultTime = (gameInstance.getGameDurationMs() == DEFAULT_MATCH_DURATION_MS);
     JsonDocument doc;
     doc["action"] = "end of game";
     doc["finalScoreP1"] = gameInstance.getScoreP1();
@@ -206,6 +202,25 @@ static String buildGameOverJson() {
     String output;
     serializeJson(doc, output);
     return output;
+}
+
+static void notifyGameStart(const char* const mode) {
+    JsonDocument doc;
+    doc["action"] = "start game";
+    doc["mode"] = mode;
+    doc["durationMs"] = gameInstance.getGameDurationMs();
+
+    String output;
+    serializeJson(doc, output);
+    broadcastWs(output);
+}
+
+static void updateScore(const uint8_t scoreP1, const uint8_t scoreP2) {
+    broadcastWs(buildScoreJson(scoreP1, scoreP2));
+}
+
+static void notifyGameOver() {
+    broadcastWs(buildGameOverJson());
 }
 
 static void sendStateToClient(AsyncWebSocketClient* const client) {
@@ -307,7 +322,7 @@ static void onEvent(AsyncWebSocket* const serverInstance, AsyncWebSocketClient* 
                     if (strcmp(action, "set name") == 0) {
                         const char* const newName = doc["playerName"];
                         const int index = doc["index"];
-                        const bool isDefaultTime = (gameInstance.getGameDurationMs() == 60000);
+                        const bool isDefaultTime = (gameInstance.getGameDurationMs() == DEFAULT_MATCH_DURATION_MS);
                         gameInstance.updateHighscoreName(index, newName, isDefaultTime);
                         notifyGameOver();
                     } else if (strcmp(action, "get_logs") == 0) {
@@ -413,20 +428,20 @@ void initWebInterface() {
     if (!WiFi.softAPConfig(localIP, localGW, localSN)) {
         WebLog.print("[ERROR] Failed to configure SoftAP IP address\n");
     }
-    if (!WiFi.softAP(SSID_NAME, SSID_PASS, 1, 0, MAX_SOFTAP_CONNECTIONS)) {
+    if (!WiFi.softAP(WIFI_AP_SSID, WIFI_AP_PASS, WIFI_AP_CHANNEL, 0, MAX_SOFTAP_CONNECTIONS)) {
         WebLog.print("[ERROR] Failed to start SoftAP\n");
     }
     WiFi.setSleep(false);
 
     WebLog.printf("[WEB] SoftAP active. SSID: %s | IP: %s | Max stations: %u\n",
-                  SSID_NAME, WiFi.softAPIP().toString().c_str(), MAX_SOFTAP_CONNECTIONS);
+                  WIFI_AP_SSID, WiFi.softAPIP().toString().c_str(), MAX_SOFTAP_CONNECTIONS);
 
     dnsServer.start(53, "*", localIP);
     WebLog.print("[WEB] DNS server started: resolving all hostnames to SoftAP IP\n");
 
-    if (MDNS.begin("cwall")) {
+    if (MDNS.begin(WIFI_MDNS_HOSTNAME)) {
         MDNS.addService("http", "tcp", 80);
-        WebLog.print("[WEB] mDNS responder started: http://cwall.local\n");
+        WebLog.printf("[WEB] mDNS responder started: http://%s.local\n", WIFI_MDNS_HOSTNAME);
     }
 
     ws.onEvent(onEvent);
@@ -508,7 +523,7 @@ void initWebInterface() {
     WebLog.print("[WEB] Webserver listening on port 80\n");
 }
 
-void cleanupWebInterface() {
+static void cleanupWebInterface() {
     // shortcut: drains up to 4 DNS queries per 100 ms tick, move to faster loop if captive portal resolution lags
     for (size_t i = 0; i < 4; ++i) {
         dnsServer.processNextRequest();
@@ -562,21 +577,33 @@ void cleanupWebInterface() {
     WebLog.flushPendingLogs(isLogSubscriber);
 }
 
-void notifyGameStart(const char* const mode) {
-    JsonDocument doc;
-    doc["action"] = "start game";
-    doc["mode"] = mode;
-    doc["durationMs"] = gameInstance.getGameDurationMs();
+void updateWebInterface() {
+    static GameState lastGameState = IDLE;
+    static uint8_t lastScoreP1 = 0;
+    static uint8_t lastScoreP2 = 0;
 
-    String output;
-    serializeJson(doc, output);
-    broadcastWs(output);
-}
+    const GameState currentState = gameInstance.getGameState();
+    const GameMode currentMode = gameInstance.getGameMode();
+    const uint8_t scoreP1 = gameInstance.getScoreP1();
+    const uint8_t scoreP2 = gameInstance.getScoreP2();
 
-void updateScore(const uint8_t scoreP1, const uint8_t scoreP2) {
-    broadcastWs(buildScoreJson(scoreP1, scoreP2));
-}
+    cleanupWebInterface();
+    gameInstance.flushHighscores();
 
-void notifyGameOver() {
-    broadcastWs(buildGameOverJson());
+    if (currentState != lastGameState) {
+        if (currentState == PLAYING) {
+            notifyGameStart((currentMode == SINGLE_PLAYER) ? "single" : "multi");
+            lastScoreP1 = 0;
+            lastScoreP2 = 0;
+        } else if (currentState == GAME_OVER || currentState == COOLDOWN) {
+            notifyGameOver();
+        }
+        lastGameState = currentState;
+    }
+
+    if (currentState == PLAYING && (scoreP1 != lastScoreP1 || scoreP2 != lastScoreP2)) {
+        updateScore(scoreP1, scoreP2);
+        lastScoreP1 = scoreP1;
+        lastScoreP2 = scoreP2;
+    }
 }

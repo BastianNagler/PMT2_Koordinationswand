@@ -22,7 +22,7 @@
  * Row 2: Fields 16..23
  * Row 3: Fields 24..31
  */
-class LED_Driver {
+class LedDriver {
 private:
     CRGB back_buffer[NUM_ROWS][NUM_COLUMNS];
     CRGB front_buffer[NUM_ROWS][NUM_COLUMNS];
@@ -39,10 +39,10 @@ private:
     void expand(const CRGB source[NUM_ROWS][NUM_COLUMNS]);
 
 public:
-    LED_Driver() = default;
-    ~LED_Driver() = default;
-    LED_Driver(const LED_Driver&) = delete;
-    LED_Driver& operator=(const LED_Driver&) = delete;
+    LedDriver() = default;
+    ~LedDriver() = default;
+    LedDriver(const LedDriver&) = delete;
+    LedDriver& operator=(const LedDriver&) = delete;
 
     /**
      * Initializes FastLED strip controllers on parallel GPIO outputs.

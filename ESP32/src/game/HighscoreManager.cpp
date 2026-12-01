@@ -1,6 +1,6 @@
-#include "HighscoreManager.h"
+#include "game/HighscoreManager.h"
 #include <cstring>
-#include "WebLog.h"
+#include "web/WebLog.h"
 
 static constexpr const char* HIGHSCORE_PLACEHOLDER_NAME = "Insert Name";
 static constexpr const char* HIGHSCORE_FILE_PATH = "/highscores.dat";

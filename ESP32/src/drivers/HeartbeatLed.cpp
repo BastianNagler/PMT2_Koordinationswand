@@ -1,7 +1,7 @@
-#include "heartbeat.h"
-#include "WebLog.h"
+#include "drivers/HeartbeatLed.h"
+#include "web/WebLog.h"
 
-void HeartbeatLED::update() {
+void HeartbeatLed::update() {
     if (ONBOARD_LED_MIRRORS_BOX_0) {
         return;
     }
@@ -11,7 +11,7 @@ void HeartbeatLED::update() {
     ws2812Write(HEARTBEAT_LED_PIN, color);
 }
 
-void HeartbeatLED::setError() {
+void HeartbeatLed::setError() {
     WebLog.print("[HEARTBEAT] System error flagged\n");
     hasError.store(true);
 }

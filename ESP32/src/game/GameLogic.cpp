@@ -1,13 +1,10 @@
-#include "GameLogic.h"
+#include "game/GameLogic.h"
 #include <cmath>
-#include "WebLog.h"
+#include "web/WebLog.h"
 
-static constexpr uint32_t COOLDOWN_DURATION_MS = 5000;
-static constexpr uint32_t IDLE_BLINK_INTERVAL_MS = 500;
-static constexpr uint32_t RIPPLE_ANIMATION_DURATION_MS = 150;
 static constexpr uint8_t INVALID_TARGET = 99;
 
-GameLogic::GameLogic(const SensorState& sensorState, LED_Driver& ledDriver)
+GameLogic::GameLogic(const SensorState& sensorState, LedDriver& ledDriver)
     : sensors(sensorState), leds(ledDriver) {}
 
 void GameLogic::init() {
@@ -81,18 +78,22 @@ void GameLogic::run(const uint32_t currentTime) {
 void GameLogic::handleIdleState(const uint32_t currentTime) {
     leds.clear();
     if (((currentTime / IDLE_BLINK_INTERVAL_MS) % 2) == 0) {
-        leds.set_rgb(settings.colorP1, 0);
-        if (NUM_FIELDS > 7) {
-            leds.set_rgb(settings.colorP2, 7);
+        leds.set_rgb(settings.colorP1, START_BUTTON_SINGLE);
+        if (NUM_FIELDS > START_BUTTON_MULTI_PRIMARY) {
+            leds.set_rgb(settings.colorP2, START_BUTTON_MULTI_PRIMARY);
         }
-        if (NUM_FIELDS > 15) {
-            leds.set_rgb(settings.colorP2, 15);
+        if (NUM_FIELDS > START_BUTTON_MULTI_SECONDARY) {
+            leds.set_rgb(settings.colorP2, START_BUTTON_MULTI_SECONDARY);
         }
     }
 
-    const bool pressed0 = sensors.isPressed(0);
-    const bool pressed7 = (NUM_FIELDS > 7) ? sensors.isPressed(7) : false;
-    const bool pressed15 = (NUM_FIELDS > 15) ? sensors.isPressed(15) : false;
+    const bool pressed0 = sensors.isPressed(START_BUTTON_SINGLE);
+    const bool pressed7 = (NUM_FIELDS > START_BUTTON_MULTI_PRIMARY)
+                              ? sensors.isPressed(START_BUTTON_MULTI_PRIMARY)
+                              : false;
+    const bool pressed15 = (NUM_FIELDS > START_BUTTON_MULTI_SECONDARY)
+                               ? sensors.isPressed(START_BUTTON_MULTI_SECONDARY)
+                               : false;
 
     const bool start0 = pressed0 && !prevStart0;
     const bool start7 = pressed7 && !prevStart7;
@@ -121,14 +122,14 @@ void GameLogic::handleIdleState(const uint32_t currentTime) {
         if (start0 || autoStart) {
             currentMode = SINGLE_PLAYER;
             if (start0) {
-                lastP1 = 0;
+                lastP1 = START_BUTTON_SINGLE;
                 WebLog.print("[GAME] Start Singleplayer (button 0)\n");
             } else {
                 WebLog.print("[GAME] Auto-start Singleplayer (timer)\n");
             }
         } else {
             currentMode = MULTI_PLAYER;
-            const uint8_t startBtn = start7 ? 7 : 15;
+            const uint8_t startBtn = start7 ? START_BUTTON_MULTI_PRIMARY : START_BUTTON_MULTI_SECONDARY;
             WebLog.printf("[GAME] Start Multiplayer (button %u)\n", startBtn);
             lastP2 = startBtn;
         }
@@ -140,13 +141,12 @@ void GameLogic::handleIdleState(const uint32_t currentTime) {
 
 void GameLogic::handleStartAnimState(const uint32_t currentTime) {
     const uint32_t elapsed = currentTime - startAnimStartTime;
-    constexpr uint32_t intervalMs = 500;
-    const uint32_t maxElapsed = NUM_ROWS * intervalMs;
+    const uint32_t maxElapsed = NUM_ROWS * START_ANIM_ROW_INTERVAL_MS;
 
     if (elapsed < maxElapsed) {
-        const uint8_t rowsToLight = (elapsed / intervalMs + 1 > NUM_ROWS)
+        const uint8_t rowsToLight = (elapsed / START_ANIM_ROW_INTERVAL_MS + 1 > NUM_ROWS)
                                         ? NUM_ROWS
-                                        : static_cast<uint8_t>(elapsed / intervalMs + 1);
+                                        : static_cast<uint8_t>(elapsed / START_ANIM_ROW_INTERVAL_MS + 1);
 
         for (uint8_t r = 0; r < rowsToLight; ++r) {
             for (uint8_t c = 0; c < NUM_COLUMNS; ++c) {
@@ -248,7 +248,7 @@ void GameLogic::updateRipples(const uint32_t currentTime) {
 void GameLogic::handleGameOverState(const uint32_t currentTime) {
     if (currentMode == SINGLE_PLAYER) {
         WebLog.printf("[GAME] Time up! Score: %d\n", scoreP1);
-        highscoreManager.checkAndAdd(scoreP1, activeMatchDurationMs == 60000);
+        highscoreManager.checkAndAdd(scoreP1, activeMatchDurationMs == DEFAULT_MATCH_DURATION_MS);
     } else {
         WebLog.printf("[GAME] Time up! P1: %d | P2: %d\n", scoreP1, scoreP2);
     }
@@ -264,7 +264,7 @@ void GameLogic::handleCooldownState(const uint32_t currentTime) {
 
         if (pendingDurationMs != 0) {
             settings.gameDurationMs = pendingDurationMs;
-            if (settings.gameDurationMs != 60000) {
+            if (settings.gameDurationMs != DEFAULT_MATCH_DURATION_MS) {
                 highscoreManager.clearDynamicHighscores();
             }
             WebLog.printf("[GAME] Applied queued game duration: %u ms for next match\n",
@@ -273,20 +273,23 @@ void GameLogic::handleCooldownState(const uint32_t currentTime) {
         }
 
         activeMatchDurationMs = settings.gameDurationMs;
-        prevStart0 = sensors.isPressed(0);
-        prevStart7 = (NUM_FIELDS > 7) ? sensors.isPressed(7) : false;
-        prevStart15 = (NUM_FIELDS > 15) ? sensors.isPressed(15) : false;
+        prevStart0 = sensors.isPressed(START_BUTTON_SINGLE);
+        prevStart7 = (NUM_FIELDS > START_BUTTON_MULTI_PRIMARY)
+                         ? sensors.isPressed(START_BUTTON_MULTI_PRIMARY)
+                         : false;
+        prevStart15 = (NUM_FIELDS > START_BUTTON_MULTI_SECONDARY)
+                          ? sensors.isPressed(START_BUTTON_MULTI_SECONDARY)
+                          : false;
         gameState = IDLE;
         WebLog.print("[GAME] Cooldown complete -> IDLE (ready: Box 0=Single, Box 7/15=Multi)\n");
     }
 }
 
 bool GameLogic::isGameAbortRequested() const {
-#if NUM_FIELDS >= 4
-    return sensors.areAllPressed({0, 1, 2, 3});
-#else
+    if constexpr (NUM_FIELDS >= ABORT_COMBO_FIELDS.size()) {
+        return sensors.areAllPressed(ABORT_COMBO_FIELDS.data(), ABORT_COMBO_FIELDS.size());
+    }
     return false;
-#endif
 }
 
 void GameLogic::displayWinnerScreen() {
@@ -362,7 +365,7 @@ void GameLogic::updateHighscoreName(const int index, const char* const newName, 
 
 void GameLogic::applyNewDuration(const uint32_t newDuration) {
     std::lock_guard<std::mutex> lock(stateMutex);
-    if (newDuration < 5000 || newDuration > 600000) {
+    if (newDuration < MIN_MATCH_DURATION_MS || newDuration > MAX_MATCH_DURATION_MS) {
         WebLog.printf("[ERROR] applyNewDuration: invalid duration %u ms rejected\n", newDuration);
         return;
     }
@@ -376,7 +379,7 @@ void GameLogic::applyNewDuration(const uint32_t newDuration) {
         if (settings.gameDurationMs != newDuration) {
             settings.gameDurationMs = newDuration;
             activeMatchDurationMs = newDuration;
-            if (newDuration != 60000) {
+            if (newDuration != DEFAULT_MATCH_DURATION_MS) {
                 highscoreManager.clearDynamicHighscores();
             }
             WebLog.printf("[GAME] Applied new game duration: %u ms\n", newDuration);
@@ -386,7 +389,7 @@ void GameLogic::applyNewDuration(const uint32_t newDuration) {
 
 void GameLogic::setAutoStart(const bool enabled, const uint32_t intervalMs) {
     std::lock_guard<std::mutex> lock(stateMutex);
-    if (intervalMs < 5000 || intervalMs > 600000) {
+    if (intervalMs < MIN_MATCH_DURATION_MS || intervalMs > MAX_MATCH_DURATION_MS) {
         WebLog.printf("[ERROR] setAutoStart: invalid interval %u ms rejected\n", intervalMs);
         return;
     }

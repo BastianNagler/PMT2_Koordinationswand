@@ -7,23 +7,23 @@
 #include <LittleFS.h>
 #include <cstdint>
 
-#include "GameLogic.h"
-#include "SensorState.h"
 #include "config.h"
-#include "leds.h"
-#include "ioExpander.h"
-#include "heartbeat.h"
-#include "WebInterface.h"
-#include "WebLog.h"
+#include "drivers/HeartbeatLed.h"
+#include "drivers/IoExpander.h"
+#include "drivers/LedDriver.h"
+#include "game/GameLogic.h"
+#include "game/SensorState.h"
+#include "web/WebInterface.h"
+#include "web/WebLog.h"
 
 /** Global lock-free atomic sensor state container shared across tasks. */
 SensorState sensorState;
 
 /** Hardware LED driver controlling parallel WS2812B channels. */
-LED_Driver leds;
+LedDriver leds;
 
 /** Heartbeat controller managing the visual status LED. */
-HeartbeatLED heartbeat;
+HeartbeatLed heartbeat;
 
 /** Core game state machine engine. */
 GameLogic gameInstance(sensorState, leds);
@@ -79,9 +79,9 @@ void setup() {
                   resetReasonToStr(resetReason), static_cast<int>(resetReason),
                   ESP.getCpuFreqMHz(), ESP.getFreeHeap(), ESP.getHeapSize(),
                   ESP.getFreePsram(), ESP.getPsramSize());
-    WebLog.printf("[SETUP] Pins: I2C(SDA=%u, SCL=%u, %lu Hz, RST=%u) IRQ=[%u,%u] S16=%u\n",
+    WebLog.printf("[SETUP] Pins: I2C(SDA=%u, SCL=%u, %lu Hz, RST=%u) IRQ=[%u,%u]\n",
                   I2C_SDA_PIN, I2C_SCL_PIN, static_cast<unsigned long>(I2C_FREQ_HZ), IO_EXPANDER_RESET_PIN,
-                  IO_EXPANDER_IRQ_PINS[0], IO_EXPANDER_IRQ_PINS[1], SENSOR_16_OVERRIDE_PIN);
+                  IO_EXPANDER_IRQ_PINS[0], IO_EXPANDER_IRQ_PINS[1]);
 
     if (!LittleFS.begin(true)) {
         WebLog.print("[ERROR] LittleFS mounting failed at boot\n");
@@ -144,21 +144,16 @@ void setup() {
  */
 static void inputTask(void* pvParameters) {
     WebLog.print("[TASK] Input Task running on Core 1\n");
-    static IO_Expander expanders(NUM_IO_EXPANDER, IO_EXPANDER_ADDRESSES, IO_EXPANDER_IRQ_PINS);
+    static IoExpander expanders(NUM_IO_EXPANDER, IO_EXPANDER_ADDRESSES, IO_EXPANDER_IRQ_PINS);
 
     if (!expanders.init()) {
         heartbeat.setError();
     }
 
-    // Hardware errata workaround: PCB trace for sensor box 16 routed directly to discrete GPIO
-    pinMode(SENSOR_16_OVERRIDE_PIN, INPUT);
-
     const esp_err_t wdtErr = esp_task_wdt_add(nullptr);
     if (wdtErr != ESP_OK) {
         WebLog.printf("[WDT] [INFO] Input Task TWDT not active (0x%X)\n", wdtErr);
     }
-
-    bool lastSensor16 = false;
 
     while (true) {
         if (!expanders.read(sensorState, NUM_FIELDS)) {
@@ -169,17 +164,6 @@ static void inputTask(void* pvParameters) {
                 WebLog.print("[ERROR] Failed to restore expanders after reset\n");
                 heartbeat.setError();
             }
-        }
-
-        // Apply hardware errata reading for sensor 16
-        if (NUM_FIELDS >= 17) {
-            const bool s16Pressed = (digitalRead(SENSOR_16_OVERRIDE_PIN) == HIGH);
-            if (s16Pressed != lastSensor16) {
-                WebLog.printf("[INPUT] Box 16 Override (GPIO %u) -> %s\n",
-                              SENSOR_16_OVERRIDE_PIN, s16Pressed ? "PRESSED" : "RELEASED");
-                lastSensor16 = s16Pressed;
-            }
-            sensorState.setPressed(16, s16Pressed);
         }
 
         esp_task_wdt_reset();
@@ -217,39 +201,10 @@ static void webTask(void* pvParameters) {
         WebLog.printf("[WDT] [INFO] Web Task TWDT not active (0x%X)\n", wdtErr);
     }
 
-    static GameState lastGameState = IDLE;
-    static uint8_t lastScoreP1 = 0;
-    static uint8_t lastScoreP2 = 0;
-
     initWebInterface();
 
     while (true) {
-        const GameState currentState = gameInstance.getGameState();
-        const GameMode currentMode = gameInstance.getGameMode();
-        const uint8_t scoreP1 = gameInstance.getScoreP1();
-        const uint8_t scoreP2 = gameInstance.getScoreP2();
-
-        cleanupWebInterface();
-        gameInstance.flushHighscores();
-
-        if (currentState != lastGameState) {
-            if (currentState == PLAYING) {
-                notifyGameStart((currentMode == SINGLE_PLAYER) ? "single" : "multi");
-                lastScoreP1 = 0;
-                lastScoreP2 = 0;
-            } else if (currentState == GAME_OVER || currentState == COOLDOWN) {
-                notifyGameOver();
-            }
-            lastGameState = currentState;
-        }
-
-        if (currentState == PLAYING) {
-            if (scoreP1 != lastScoreP1 || scoreP2 != lastScoreP2) {
-                updateScore(scoreP1, scoreP2);
-                lastScoreP1 = scoreP1;
-                lastScoreP2 = scoreP2;
-            }
-        }
+        updateWebInterface();
 
         esp_task_wdt_reset();
         vTaskDelay(pdMS_TO_TICKS(100));

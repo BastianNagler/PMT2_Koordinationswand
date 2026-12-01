@@ -1,10 +1,10 @@
-#include "leds.h"
+#include "drivers/LedDriver.h"
 #include <array>
 #include <cstring>
 #include <WS2812Write.h>
-#include "WebLog.h"
+#include "web/WebLog.h"
 
-void LED_Driver::init() {
+void LedDriver::init() {
     clear();
     {
         std::lock_guard<std::mutex> lock(buffer_mutex);
@@ -43,7 +43,7 @@ void LED_Driver::init() {
                   LED_DATA_EN_PIN, MAX_BRIGHTNESS, ONBOARD_LED_MIRRORS_BOX_0);
 }
 
-bool LED_Driver::show(const bool force) {
+bool LedDriver::show(const bool force) {
     CRGB render_buffer[NUM_ROWS][NUM_COLUMNS];
     bool should_render = false;
 
@@ -75,17 +75,17 @@ bool LED_Driver::show(const bool force) {
     return false;
 }
 
-void LED_Driver::commitFrame() {
+void LedDriver::commitFrame() {
     std::lock_guard<std::mutex> lock(buffer_mutex);
     memcpy(front_buffer, back_buffer, sizeof(front_buffer));
     needs_refresh = true;
 }
 
-void LED_Driver::clear() {
+void LedDriver::clear() {
     memset(back_buffer, 0, sizeof(back_buffer));
 }
 
-void LED_Driver::expand(const CRGB source[NUM_ROWS][NUM_COLUMNS]) {
+void LedDriver::expand(const CRGB source[NUM_ROWS][NUM_COLUMNS]) {
     for (uint8_t r = 0; r < NUM_ROWS; ++r) {
         for (uint8_t c = 0; c < NUM_COLUMNS; ++c) {
             fill_solid(physical_frame_buffer[r][c], NUM_LEDS_PER_FIELD, source[r][c]);
@@ -93,13 +93,13 @@ void LED_Driver::expand(const CRGB source[NUM_ROWS][NUM_COLUMNS]) {
     }
 }
 
-void LED_Driver::set_rgb(const uint32_t hex, const uint8_t index) {
+void LedDriver::set_rgb(const uint32_t hex, const uint8_t index) {
     const uint8_t row = static_cast<uint8_t>(index / NUM_COLUMNS);
     const uint8_t column = static_cast<uint8_t>(index % NUM_COLUMNS);
     set_rgb(hex, row, column);
 }
 
-void LED_Driver::set_rgb(const uint32_t hex, const uint8_t row, const uint8_t column) {
+void LedDriver::set_rgb(const uint32_t hex, const uint8_t row, const uint8_t column) {
     if (row >= NUM_ROWS || column >= NUM_COLUMNS) {
         WebLog.printf("[LED] [WARNING] Out-of-bounds write: Row %u, Col %u\n", row, column);
         return;
