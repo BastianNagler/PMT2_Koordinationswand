@@ -4,13 +4,13 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>cWall - Einstellungen</title>
-    <link rel="stylesheet" href="config.css">
+    <link rel="stylesheet" href="config.css?v=4">
 </head>
 <body>
     <div class="container">
         <div class="header">
             <h1>Einstellungen</h1>
-            <button class="back-btn" onclick="window.close()">Zurück</button>
+            <button class="back-btn" onclick="if (window.opener) { window.close(); } else { window.location.href = '/'; }">Zurück</button>
         </div>
         
         <form id="configForm" onsubmit="saveConfig(event)">
@@ -18,7 +18,15 @@
                 <h2>Allgemein</h2>
                 <div class="input-group">
                     <label for="gameDurationMs">Spieldauer (Sekunden)</label>
-                    <input type="number" id="gameDurationMs" min="10" max="300" step="1" required>
+                    <input type="number" id="gameDurationMs" min="5" max="600" step="1" required>
+                </div>
+                <div class="input-group">
+                    <label for="autoStartEnabled">Auto-Start aktiv</label>
+                    <input type="checkbox" id="autoStartEnabled">
+                </div>
+                <div class="input-group">
+                    <label for="autoStartIntervalSec">Auto-Start Pause (Sekunden)</label>
+                    <input type="number" id="autoStartIntervalSec" min="5" max="600" step="1" value="60" required>
                 </div>
             </div>
 
@@ -64,6 +72,6 @@
         </div>
     </div>
     
-    <script src="config.js?v=2"></script>
+    <script src="config.js?v=4"></script>
 </body>
 </html>

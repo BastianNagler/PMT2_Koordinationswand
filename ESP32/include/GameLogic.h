@@ -49,6 +49,8 @@ enum GameMode {
  */
 struct GameSettings {
     uint32_t gameDurationMs = 60000;
+    bool autoStartEnabled = AUTO_START_GAME;
+    uint32_t autoStartIntervalMs = AUTO_START_INTERVAL_MS;
     uint32_t colorStartAnim = COLOR_GREEN;
     uint32_t colorP1 = COLOR_RED;
     uint32_t colorP2 = COLOR_BLUE;
@@ -210,6 +212,14 @@ public:
      * @param[in] newDuration Target match duration in milliseconds (5000 to 600000).
      */
     void applyNewDuration(const uint32_t newDuration);
+
+    /**
+     * Configures automatic single-player match triggering and wait interval.
+     *
+     * @param[in] enabled `true` to enable periodic auto-start, `false` to disable.
+     * @param[in] intervalMs Wait duration between matches in milliseconds (5000 to 600000).
+     */
+    void setAutoStart(const bool enabled, const uint32_t intervalMs);
 
     /**
      * Resets persistent 60-second highscores back to factory defaults.

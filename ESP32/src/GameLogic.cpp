@@ -15,6 +15,7 @@ void GameLogic::init() {
     highscoreManager.load();
     activeMatchDurationMs = settings.gameDurationMs;
     pendingDurationMs = 0;
+    cooldownStartTime = millis();
 }
 
 uint8_t GameLogic::getRandomGenerator(const uint8_t min, const uint8_t max) const {
@@ -101,7 +102,10 @@ void GameLogic::handleIdleState(const uint32_t currentTime) {
     prevStart7 = pressed7;
     prevStart15 = pressed15;
 
-    if (start0 || start7 || start15) {
+    const bool autoStart = settings.autoStartEnabled &&
+                           (currentTime - cooldownStartTime >= settings.autoStartIntervalMs);
+
+    if (start0 || start7 || start15 || autoStart) {
         scoreP1 = 0;
         scoreP2 = 0;
         targetP1 = INVALID_TARGET;
@@ -114,10 +118,14 @@ void GameLogic::handleIdleState(const uint32_t currentTime) {
 
         leds.clear();
 
-        if (start0) {
+        if (start0 || autoStart) {
             currentMode = SINGLE_PLAYER;
-            lastP1 = 0;
-            WebLog.print("[GAME] Start Singleplayer (button 0)\n");
+            if (start0) {
+                lastP1 = 0;
+                WebLog.print("[GAME] Start Singleplayer (button 0)\n");
+            } else {
+                WebLog.print("[GAME] Auto-start Singleplayer (timer)\n");
+            }
         } else {
             currentMode = MULTI_PLAYER;
             const uint8_t startBtn = start7 ? 7 : 15;
@@ -374,6 +382,23 @@ void GameLogic::applyNewDuration(const uint32_t newDuration) {
             WebLog.printf("[GAME] Applied new game duration: %u ms\n", newDuration);
         }
     }
+}
+
+void GameLogic::setAutoStart(const bool enabled, const uint32_t intervalMs) {
+    std::lock_guard<std::mutex> lock(stateMutex);
+    if (intervalMs < 5000 || intervalMs > 600000) {
+        WebLog.printf("[ERROR] setAutoStart: invalid interval %u ms rejected\n", intervalMs);
+        return;
+    }
+
+    if (enabled && !settings.autoStartEnabled && gameState == IDLE) {
+        cooldownStartTime = millis();
+    }
+
+    settings.autoStartEnabled = enabled;
+    settings.autoStartIntervalMs = intervalMs;
+    WebLog.printf("[GAME] Auto-start %s (interval=%u ms)\n",
+                  enabled ? "ENABLED" : "DISABLED", intervalMs);
 }
 
 void GameLogic::reset60sHighscore() {

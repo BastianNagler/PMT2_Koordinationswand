@@ -1,6 +1,7 @@
 /* WEB SOCKET */
 var gateway = `ws://${window.location.hostname}/ws`;
 var websocket;
+var reconnectTimer = null;
 
 var timerInterval;
 var timeLeft = 60;
@@ -8,26 +9,49 @@ var timeLeft = 60;
 var selectedHighscore;
 
 window.addEventListener('load', onload);
+window.addEventListener('keydown', function(event) {
+    if (event.key === 'Escape') {
+        closeSettingsModal();
+    }
+});
 
 function onload(event) {
     initWebSocket();
 }
 
 function initWebSocket() {
+    if (reconnectTimer) {
+        clearTimeout(reconnectTimer);
+        reconnectTimer = null;
+    }
     console.log('Verbinde mit WebSocket...');
     websocket = new WebSocket(gateway);
     websocket.onopen = onOpen;
     websocket.onclose = onClose;
+    websocket.onerror = onError;
     websocket.onmessage = onMessage;
 }
 
 function onOpen(event) {
     console.log('Verbindung hergestellt');
+    var modal = document.getElementById('settingsModal');
+    if (modal && modal.style.display !== 'none') {
+        requestConfig();
+    }
 }
 
 function onClose(event) {
     console.log('Verbindung getrennt. Versuche Neuverbindung...');
-    setTimeout(initWebSocket, 2000);
+    if (!reconnectTimer) {
+        reconnectTimer = setTimeout(initWebSocket, 2000);
+    }
+}
+
+function onError(event) {
+    console.error('WebSocket-Fehler');
+    if (websocket) {
+        websocket.close();
+    }
 }
 
 // Nachricht vom ESP32 empfangen
@@ -49,6 +73,10 @@ function onMessage(event) {
 
                 case "end of game":
                     endGameUI(myObj);
+                    break;
+
+                case "config_data":
+                    applyConfigToModal(myObj);
                     break;
 
                 default:
@@ -213,6 +241,119 @@ function handlePlayerNameForm(event) {
             items[i].classList.remove("selected");
         }
     }
+}
+
+/* =======================================
+   SETTINGS MODAL FUNKTIONEN
+======================================== */
+function requestConfig() {
+    if (websocket && websocket.readyState === WebSocket.OPEN) {
+        websocket.send(JSON.stringify({ action: "get_config" }));
+    }
+}
+
+function openSettingsModal() {
+    var confirmField = document.getElementById('resetConfirmField');
+    var resetBtn = document.getElementById('resetBtn');
+    if (confirmField) confirmField.style.display = 'none';
+    if (resetBtn) resetBtn.style.display = 'block';
+
+    show(document.getElementById('settingsModal'));
+    requestConfig();
+}
+
+function closeSettingsModal() {
+    hide(document.getElementById('settingsModal'));
+}
+
+function handleModalBackdropClick(event) {
+    if (event.target && event.target.id === 'settingsModal') {
+        closeSettingsModal();
+    }
+}
+
+function applyConfigToModal(cfg) {
+    if (cfg.gameDurationMs) {
+        document.getElementById('gameDurationMs').value = Math.round(cfg.gameDurationMs / 1000);
+    }
+    if (cfg.autoStartEnabled !== undefined) {
+        document.getElementById('autoStartEnabled').checked = Boolean(cfg.autoStartEnabled);
+    }
+    if (cfg.autoStartIntervalMs) {
+        document.getElementById('autoStartIntervalSec').value = Math.round(cfg.autoStartIntervalMs / 1000);
+    }
+    if (cfg.colorStartAnim) document.getElementById('colorStartAnim').value = cfg.colorStartAnim.toLowerCase();
+    if (cfg.colorP1) document.getElementById('colorP1').value = cfg.colorP1.toLowerCase();
+    if (cfg.colorP2) document.getElementById('colorP2').value = cfg.colorP2.toLowerCase();
+    if (cfg.colorP1Ripple) document.getElementById('colorP1Ripple').value = cfg.colorP1Ripple.toLowerCase();
+    if (cfg.colorP2Ripple) document.getElementById('colorP2Ripple').value = cfg.colorP2Ripple.toLowerCase();
+}
+
+function saveConfig(event) {
+    event.preventDefault();
+    var btn = document.getElementById('saveBtn');
+    var text = document.getElementById('saveBtnText');
+
+    if (!websocket || websocket.readyState !== WebSocket.OPEN) {
+        btn.classList.add('error-state');
+        text.innerText = '✗ Keine Verbindung';
+        setTimeout(function() {
+            btn.classList.remove('error-state');
+            text.innerText = 'Speichern';
+        }, 2000);
+        return;
+    }
+
+    var config = {
+        action: "set_config",
+        gameDurationMs: parseInt(document.getElementById('gameDurationMs').value, 10) * 1000,
+        autoStartEnabled: document.getElementById('autoStartEnabled').checked,
+        autoStartIntervalMs: parseInt(document.getElementById('autoStartIntervalSec').value, 10) * 1000,
+        colorStartAnim: document.getElementById('colorStartAnim').value,
+        colorP1: document.getElementById('colorP1').value,
+        colorP2: document.getElementById('colorP2').value,
+        colorP1Ripple: document.getElementById('colorP1Ripple').value,
+        colorP2Ripple: document.getElementById('colorP2Ripple').value
+    };
+
+    websocket.send(JSON.stringify(config));
+
+    btn.classList.add('success-state');
+    text.innerText = '✓ Gespeichert!';
+    setTimeout(function() {
+        btn.classList.remove('success-state');
+        text.innerText = 'Speichern';
+    }, 1500);
+}
+
+function showResetConfirm() {
+    document.getElementById('resetBtn').style.display = 'none';
+    document.getElementById('resetConfirmField').style.display = 'block';
+}
+
+function confirmReset(isYes) {
+    var resetBtn = document.getElementById('resetBtn');
+    var confirmField = document.getElementById('resetConfirmField');
+    confirmField.style.display = 'none';
+    resetBtn.style.display = 'block';
+
+    if (!isYes) return;
+
+    if (!websocket || websocket.readyState !== WebSocket.OPEN) {
+        var orig = resetBtn.innerText;
+        resetBtn.innerText = '✗ Keine Verbindung';
+        setTimeout(function() { resetBtn.innerText = orig; }, 2000);
+        return;
+    }
+
+    websocket.send(JSON.stringify({ action: "reset_highscore" }));
+    var oldText = resetBtn.innerText;
+    resetBtn.innerText = '✓ Gelöscht!';
+    resetBtn.classList.add('success-state');
+    setTimeout(function() {
+        resetBtn.innerText = oldText;
+        resetBtn.classList.remove('success-state');
+    }, 2000);
 }
 
 /* =======================================

@@ -4,20 +4,20 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>cWall</title>
-    <link rel="stylesheet" href="style.css">
-    <script src="script.js"></script>
+    <link rel="stylesheet" href="style.css?v=3">
+    <script src="script.js?v=3"></script>
 </head>
 <body>
 
     <h1 class="heading">cWall</h1>
     
     <!-- Header Buttons -->
-    <div style="position: absolute; top: 20px; right: 20px; display: flex; gap: 10px;">
-        <button onclick="window.open('config.html', '_blank')" style="background-color: #333; color: #fff; border: 1px solid #555; padding: 8px 16px; cursor: pointer; border-radius: 4px; display: flex; align-items: center; gap: 5px;">
+    <div class="header-actions">
+        <button type="button" onclick="openSettingsModal()" class="header-btn">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
             Einstellungen
         </button>
-        <button onclick="window.open('logs.html', '_blank')" style="background-color: #333; color: #fff; border: 1px solid #555; padding: 8px 16px; cursor: pointer; border-radius: 4px;">System Logs</button>
+        <button type="button" onclick="window.open('logs.html', '_blank')" class="header-btn">System Logs</button>
     </div>
 
     <div class="container" id="endofgamescreen" style="display: flex">
@@ -71,6 +71,74 @@
 
         </div>
 
+    </div>
+
+    <!-- Settings Modal -->
+    <div id="settingsModal" class="modal-backdrop" style="display: none;" onclick="handleModalBackdropClick(event)">
+        <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="settingsModalTitle">
+            <div class="modal-header">
+                <h2 id="settingsModalTitle">Einstellungen</h2>
+                <button type="button" class="modal-close-btn" onclick="closeSettingsModal()">✕</button>
+            </div>
+
+            <form id="configForm" onsubmit="saveConfig(event)">
+                <div class="modal-section">
+                    <h3>Allgemein</h3>
+                    <div class="modal-row">
+                        <label for="gameDurationMs">Spieldauer (Sekunden)</label>
+                        <input type="number" id="gameDurationMs" min="5" max="600" step="1" value="60" required class="modal-number-input">
+                    </div>
+                    <div class="modal-row">
+                        <label for="autoStartEnabled">Auto-Start aktiv</label>
+                        <input type="checkbox" id="autoStartEnabled" class="modal-checkbox">
+                    </div>
+                    <div class="modal-row">
+                        <label for="autoStartIntervalSec">Auto-Start Pause (Sekunden)</label>
+                        <input type="number" id="autoStartIntervalSec" min="5" max="600" step="1" value="60" required class="modal-number-input">
+                    </div>
+                </div>
+
+                <div class="modal-section">
+                    <h3>Farbeinstellungen</h3>
+                    <div class="modal-row">
+                        <label for="colorStartAnim">Farbe Start-Animation</label>
+                        <div class="color-swatch"><input type="color" id="colorStartAnim" value="#00ff00"></div>
+                    </div>
+                    <div class="modal-row">
+                        <label for="colorP1">Farbe Spieler 1</label>
+                        <div class="color-swatch"><input type="color" id="colorP1" value="#ff0000"></div>
+                    </div>
+                    <div class="modal-row">
+                        <label for="colorP2">Farbe Spieler 2</label>
+                        <div class="color-swatch"><input type="color" id="colorP2" value="#0000ff"></div>
+                    </div>
+                    <div class="modal-row">
+                        <label for="colorP1Ripple">Ripple Farbe Spieler 1</label>
+                        <div class="color-swatch"><input type="color" id="colorP1Ripple" value="#808080"></div>
+                    </div>
+                    <div class="modal-row">
+                        <label for="colorP2Ripple">Ripple Farbe Spieler 2</label>
+                        <div class="color-swatch"><input type="color" id="colorP2Ripple" value="#808080"></div>
+                    </div>
+                </div>
+
+                <button type="submit" class="btn primary modal-full-btn" id="saveBtn">
+                    <span id="saveBtnText">Speichern</span>
+                </button>
+            </form>
+
+            <div class="modal-section modal-danger-zone">
+                <h3>Gefahrenzone</h3>
+                <button type="button" class="btn danger-outline modal-full-btn" id="resetBtn" onclick="showResetConfirm()">60s Highscore zurücksetzen</button>
+                <div id="resetConfirmField" class="reset-confirm-box" style="display: none;">
+                    <p>Möchten Sie wirklich alle Highscores löschen?</p>
+                    <div class="reset-confirm-actions">
+                        <button type="button" class="btn danger-solid" onclick="confirmReset(true)">Ja</button>
+                        <button type="button" class="btn secondary" onclick="confirmReset(false)">Nein</button>
+                    </div>
+                </div>
+            </div>
+        </div>
     </div>
 
 </body>

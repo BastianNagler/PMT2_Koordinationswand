@@ -34,8 +34,8 @@ inline constexpr uint32_t CLIENT_INACTIVITY_TIMEOUT_MS = 60000;
 inline constexpr uint32_t PING_INTERVAL_MS = 15000;
 static constexpr uint8_t PING_PAYLOAD[] = "ping";
 inline constexpr size_t MAX_CLIENT_QUEUE_LEN = 24;
-inline constexpr uint32_t MIN_SAFE_HEAP_BYTES = 45000;
-inline constexpr uint32_t CRITICAL_HEAP_BYTES = 30000;
+inline constexpr uint32_t MIN_SAFE_HEAP_BYTES = 24000;
+inline constexpr uint32_t CRITICAL_HEAP_BYTES = 16000;
 inline constexpr uint8_t MAX_SOFTAP_CONNECTIONS = 8;
 
 struct ClientMeta {
@@ -160,6 +160,19 @@ static bool isHeapSafe(AsyncWebServerRequest* const request) {
         return false;
     }
     return true;
+}
+
+static void sendFileNoCache(AsyncWebServerRequest* const request, const char* const path, const char* const mime) {
+    if (!isHeapSafe(request)) {
+        return;
+    }
+    if (!LittleFS.exists(path)) {
+        request->send(404, "text/plain", "Not found on LittleFS");
+        return;
+    }
+    AsyncWebServerResponse* const response = request->beginResponse(LittleFS, path, mime);
+    response->addHeader("Cache-Control", "no-cache, no-store, must-revalidate");
+    request->send(response);
 }
 
 static String buildScoreJson(const uint8_t scoreP1, const uint8_t scoreP2) {
@@ -306,6 +319,8 @@ static void onEvent(AsyncWebSocket* const serverInstance, AsyncWebSocketClient* 
                         JsonDocument configDoc;
                         configDoc["action"] = "config_data";
                         configDoc["gameDurationMs"] = currentSettings.gameDurationMs;
+                        configDoc["autoStartEnabled"] = currentSettings.autoStartEnabled;
+                        configDoc["autoStartIntervalMs"] = currentSettings.autoStartIntervalMs;
                         configDoc["colorStartAnim"] = formatHexColor(currentSettings.colorStartAnim);
                         configDoc["colorP1"] = formatHexColor(currentSettings.colorP1);
                         configDoc["colorP2"] = formatHexColor(currentSettings.colorP2);
@@ -320,6 +335,15 @@ static void onEvent(AsyncWebSocket* const serverInstance, AsyncWebSocketClient* 
                             gameInstance.applyNewDuration(doc["gameDurationMs"]);
                         }
                         GameSettings newSettings = gameInstance.getSettings();
+                        if (!doc["autoStartEnabled"].isNull() || !doc["autoStartIntervalMs"].isNull()) {
+                            const bool autoEnabled = doc["autoStartEnabled"].isNull()
+                                                         ? newSettings.autoStartEnabled
+                                                         : doc["autoStartEnabled"].as<bool>();
+                            const uint32_t autoInterval = doc["autoStartIntervalMs"].isNull()
+                                                              ? newSettings.autoStartIntervalMs
+                                                              : doc["autoStartIntervalMs"].as<uint32_t>();
+                            gameInstance.setAutoStart(autoEnabled, autoInterval);
+                        }
                         if (!doc["colorStartAnim"].isNull()) {
                             newSettings.colorStartAnim = parseHexColor(doc["colorStartAnim"]);
                         }
@@ -338,6 +362,9 @@ static void onEvent(AsyncWebSocket* const serverInstance, AsyncWebSocketClient* 
                         gameInstance.setColors(newSettings.colorStartAnim, newSettings.colorP1,
                                                newSettings.colorP2, newSettings.colorP1Ripple,
                                                newSettings.colorP2Ripple);
+                        if (gameInstance.getGameState() == IDLE) {
+                            notifyGameOver();
+                        }
                         WebLog.print("[WEB] Applied new configuration settings\n");
                     } else if (strcmp(action, "reset_highscore") == 0) {
                         gameInstance.reset60sHighscore();
@@ -458,49 +485,24 @@ void initWebInterface() {
         }
     });
 
-    server.serveStatic("/", LittleFS, "/")
-          .setCacheControl("public, max-age=86400, immutable");
-
+    server.on("/index.html", HTTP_GET, [](AsyncWebServerRequest* const request) {
+        sendFileNoCache(request, "/index.html", "text/html");
+    });
     server.on("/logs.html", HTTP_GET, [](AsyncWebServerRequest* const request) {
-        if (!isHeapSafe(request)) {
-            return;
-        }
-        if (LittleFS.exists("/logs.html")) {
-            request->send(LittleFS, "/logs.html", "text/html");
-        } else {
-            request->send(404, "text/plain", "logs.html not found on LittleFS");
-        }
+        sendFileNoCache(request, "/logs.html", "text/html");
     });
     server.on("/logs.js", HTTP_GET, [](AsyncWebServerRequest* const request) {
-        if (!isHeapSafe(request)) {
-            return;
-        }
-        if (LittleFS.exists("/logs.js")) {
-            request->send(LittleFS, "/logs.js", "application/javascript");
-        } else {
-            request->send(404, "text/plain", "logs.js not found on LittleFS");
-        }
+        sendFileNoCache(request, "/logs.js", "application/javascript");
     });
     server.on("/config.html", HTTP_GET, [](AsyncWebServerRequest* const request) {
-        if (!isHeapSafe(request)) {
-            return;
-        }
-        if (LittleFS.exists("/config.html")) {
-            request->send(LittleFS, "/config.html", "text/html");
-        } else {
-            request->send(404, "text/plain", "config.html not found on LittleFS");
-        }
+        sendFileNoCache(request, "/config.html", "text/html");
     });
     server.on("/config.js", HTTP_GET, [](AsyncWebServerRequest* const request) {
-        if (!isHeapSafe(request)) {
-            return;
-        }
-        if (LittleFS.exists("/config.js")) {
-            request->send(LittleFS, "/config.js", "application/javascript");
-        } else {
-            request->send(404, "text/plain", "config.js not found on LittleFS");
-        }
+        sendFileNoCache(request, "/config.js", "application/javascript");
     });
+
+    server.serveStatic("/", LittleFS, "/")
+          .setCacheControl("public, max-age=86400, immutable");
 
     server.begin();
     WebLog.print("[WEB] Webserver listening on port 80\n");
