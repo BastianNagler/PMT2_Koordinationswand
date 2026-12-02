@@ -59,7 +59,16 @@ struct GameSettings {
 };
 
 /**
- * Core game engine orchestrating input sensing, target generation, and animation.
+ * Active per-player hit shockwave animation state.
+ */
+struct RippleState {
+    bool active = false;
+    uint8_t origin = 0;
+    uint32_t startTime = 0;
+};
+
+/**
+ * Core game engine orchestrating input sensing, match rules, and score tracking.
  */
 class GameLogic {
 private:
@@ -83,12 +92,6 @@ private:
     uint8_t lastP1 = NUM_FIELDS + 1;
     uint8_t lastP2 = NUM_FIELDS + 1;
 
-    struct RippleState {
-        bool active = false;
-        uint8_t origin = 0;
-        uint32_t startTime = 0;
-    };
-
     uint32_t cooldownStartTime = 0;
     uint32_t startAnimStartTime = 0;
     uint32_t gameStartTime = 0;
@@ -102,11 +105,9 @@ private:
     void handleIdleState(const uint32_t currentTime);
     void handleStartAnimState(const uint32_t currentTime);
     void handlePlayingState(const uint32_t currentTime);
-    void updateRipples(const uint32_t currentTime);
     void handleGameOverState(const uint32_t currentTime);
     void handleCooldownState(const uint32_t currentTime);
     bool isGameAbortRequested() const;
-    void displayWinnerScreen();
 
 public:
     /**
