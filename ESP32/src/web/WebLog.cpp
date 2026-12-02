@@ -76,7 +76,7 @@ size_t WebLogClass::write(const uint8_t* const buffer, const size_t size) {
     return size;
 }
 
-void WebLogClass::flushPendingLogs(const LogSubscriberFilter filter) {
+void WebLogClass::flushPendingLogs(const LogSubscriberFilter filter, const void* const context) {
     AsyncWebSocket* wsTarget = nullptr;
     char linesToSend[8][MAX_LOG_LINE_LEN];
     size_t sendCount = 0;
@@ -119,7 +119,7 @@ void WebLogClass::flushPendingLogs(const LogSubscriberFilter filter) {
 
             for (AsyncWebSocketClient& client : wsTarget->getClients()) {
                 if (client.status() == WS_CONNECTED && client.queueLen() < 8) {
-                    if (filter == nullptr || filter(client.id())) {
+                    if (filter == nullptr || filter(client.id(), context)) {
                         client.text(output);
                     }
                 }

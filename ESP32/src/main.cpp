@@ -201,10 +201,11 @@ static void webTask(void* pvParameters) {
         WebLog.printf("[WDT] [INFO] Web Task TWDT not active (0x%X)\n", wdtErr);
     }
 
-    initWebInterface();
+    static WebInterface webInterface(gameInstance, WebLog);
+    webInterface.init();
 
     while (true) {
-        updateWebInterface();
+        webInterface.update();
 
         esp_task_wdt_reset();
         vTaskDelay(pdMS_TO_TICKS(100));

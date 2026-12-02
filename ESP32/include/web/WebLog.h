@@ -14,7 +14,7 @@ inline constexpr size_t MAX_LOG_LINES = 500;
 inline constexpr size_t MAX_LOG_LINE_LEN = 128;
 
 /** Function pointer type for evaluating whether a WebSocket client should receive logs. */
-using LogSubscriberFilter = bool (*)(const uint32_t clientId);
+using LogSubscriberFilter = bool (*)(const uint32_t clientId, const void* const context);
 
 /**
  * Thread-safe, statically allocated circular log buffer.
@@ -77,8 +77,9 @@ public:
      * messages exclusively to subscribed WebSocket clients without blocking real-time loops.
      *
      * @param[in] filter Optional predicate returning `true` if the client ID has requested logs.
+     * @param[in] context Optional opaque context pointer forwarded to `filter`.
      */
-    void flushPendingLogs(const LogSubscriberFilter filter = nullptr);
+    void flushPendingLogs(const LogSubscriberFilter filter = nullptr, const void* const context = nullptr);
 
     /**
      * Exports all currently held log lines into an ArduinoJson document.
