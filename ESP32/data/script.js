@@ -17,6 +17,13 @@ window.addEventListener('keydown', function(event) {
 
 function onload(event) {
     initWebSocket();
+    var params = new URLSearchParams(window.location.search);
+    if (params.get('settings') === '1') {
+        openSettingsModal();
+        if (window.history && window.history.replaceState) {
+            window.history.replaceState({}, '', window.location.pathname);
+        }
+    }
 }
 
 function initWebSocket() {

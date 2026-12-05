@@ -327,7 +327,7 @@ void WebInterface::registerHttpRoutes() {
                 "<p>Bitte die Web-Dateien über PlatformIO hochladen mit:<br><br>"
                 "<code>pio run --target uploadfs</code></p>"
                 "<hr style='margin:30px auto;max-width:400px;border-color:#444;'>"
-                "<p><a href='/logs.html'>System-Logs</a> | <a href='/config.html'>Konfiguration</a></p>"
+                "<p><a href='/logs.html'>System-Logs</a></p>"
                 "</body></html>");
             response->addHeader("Cache-Control", "no-cache, no-store, must-revalidate");
             request->send(response);
@@ -344,10 +344,7 @@ void WebInterface::registerHttpRoutes() {
         sendFileNoCache(request, "/logs.js", "application/javascript");
     });
     server.on("/config.html", HTTP_GET, [](AsyncWebServerRequest* const request) {
-        sendFileNoCache(request, "/config.html", "text/html");
-    });
-    server.on("/config.js", HTTP_GET, [](AsyncWebServerRequest* const request) {
-        sendFileNoCache(request, "/config.js", "application/javascript");
+        request->redirect("/?settings=1");
     });
 
     server.serveStatic("/", LittleFS, "/")
