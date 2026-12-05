@@ -1,6 +1,8 @@
 #include <Arduino.h>
 #include <WiFi.h>
 #include <Wire.h>
+#include <esp_attr.h>
+#include <esp_rom_sys.h>
 #include <esp_system.h>
 #include <esp_timer.h>
 #include <esp_task_wdt.h>
@@ -15,6 +17,10 @@
 #include "game/SensorState.h"
 #include "web/WebInterface.h"
 #include "web/WebLog.h"
+
+#ifndef CWALL_ENABLE_TWDT
+#define CWALL_ENABLE_TWDT 1
+#endif
 
 /** Global lock-free atomic sensor state container shared across tasks. */
 SensorState sensorState;
@@ -59,20 +65,13 @@ static const char* gameStateToStr(const GameState state) {
     }
 }
 
-/**
- * Panic handler invoked on unrecoverable CPU fault to illuminate red status indication.
- *
- * @param[in] info System panic metadata structure.
- * @param[in] arg Optional context argument.
- */
-static void custom_panic_handler(arduino_panic_info_t* const info, void* const arg) {
-    ws2812Write(HEARTBEAT_LED_PIN, 0xFF0000);
-}
-
 void setup() {
     delay(500);
-    Serial.setTxBufferSize(1024);
+    Serial.setTxBufferSize(4096);
+    // HWCDC.cpp underflows tries-- when timeout is 0
+    Serial.setTxTimeoutMs(1);
     Serial.begin(115200);
+    WebLog.init();
 
     const esp_reset_reason_t resetReason = esp_reset_reason();
     WebLog.printf("[SETUP] Booting cWall ESP32-S3 | Reset=%s (%d) | CPU=%u MHz | Heap=%u/%u B | PSRAM=%u/%u B\n",
@@ -94,20 +93,27 @@ void setup() {
     Wire.begin(I2C_SDA_PIN, I2C_SCL_PIN, I2C_FREQ_HZ);
     Wire.setTimeOut(100);
 
-    set_arduino_panic_handler(custom_panic_handler, nullptr);
-
-    // const esp_task_wdt_config_t twdtConfig = {
-    //     .timeout_ms = 5000,
-    //     .idle_core_mask = (1 << portNUM_PROCESSORS) - 1,
-    //     .trigger_panic = true,
-    // };
-    // esp_err_t wdtInitErr = esp_task_wdt_reconfigure(&twdtConfig);
-    // if (wdtInitErr == ESP_ERR_INVALID_STATE) {
-    //     wdtInitErr = esp_task_wdt_init(&twdtConfig);
-    // }
-    // if (wdtInitErr != ESP_OK) {
-    //     WebLog.printf("[ERROR] TWDT initialization failed (0x%X)\n", wdtInitErr);
-    // }
+#if CWALL_ENABLE_TWDT
+    const esp_task_wdt_config_t twdtConfig = {
+        .timeout_ms = 5000,
+        .idle_core_mask = (1U << portNUM_PROCESSORS) - 1U,
+        .trigger_panic = true,
+    };
+    esp_err_t wdtInitErr = esp_task_wdt_reconfigure(&twdtConfig);
+    if (wdtInitErr == ESP_ERR_INVALID_STATE) {
+        wdtInitErr = esp_task_wdt_init(&twdtConfig);
+    }
+    if (wdtInitErr != ESP_OK) {
+        WebLog.printf("[ERROR] TWDT initialization failed (0x%X)\n", wdtInitErr);
+    }
+#else
+    const esp_err_t wdtDeinitErr = esp_task_wdt_deinit();
+    if (wdtDeinitErr != ESP_OK && wdtDeinitErr != ESP_ERR_INVALID_STATE) {
+        WebLog.printf("[WDT] TWDT deinit returned 0x%X\n", wdtDeinitErr);
+    } else {
+        WebLog.print("[WDT] TWDT disabled for debug build\n");
+    }
+#endif
 
     BaseType_t ret;
 
@@ -150,10 +156,12 @@ static void inputTask(void* pvParameters) {
         heartbeat.setError();
     }
 
+#if CWALL_ENABLE_TWDT
     const esp_err_t wdtErr = esp_task_wdt_add(nullptr);
     if (wdtErr != ESP_OK) {
         WebLog.printf("[WDT] [INFO] Input Task TWDT not active (0x%X)\n", wdtErr);
     }
+#endif
 
     while (true) {
         if (!expanders.read(sensorState, NUM_FIELDS)) {
@@ -166,7 +174,9 @@ static void inputTask(void* pvParameters) {
             }
         }
 
+#if CWALL_ENABLE_TWDT
         esp_task_wdt_reset();
+#endif
         vTaskDelay(pdMS_TO_TICKS(10));
     }
 }
@@ -176,17 +186,21 @@ static void inputTask(void* pvParameters) {
  */
 static void gameTask(void* pvParameters) {
     WebLog.print("[TASK] Game Task running on Core 1 \n");
+    gameInstance.init();
+
+#if CWALL_ENABLE_TWDT
     const esp_err_t wdtErr = esp_task_wdt_add(nullptr);
     if (wdtErr != ESP_OK) {
         WebLog.printf("[WDT] [INFO] Game Task TWDT not active (0x%X)\n", wdtErr);
     }
-
-    gameInstance.init();
+#endif
 
     while (true) {
         gameInstance.run(millis());
 
+#if CWALL_ENABLE_TWDT
         esp_task_wdt_reset();
+#endif
         vTaskDelay(pdMS_TO_TICKS(10));
     }
 }
@@ -196,18 +210,22 @@ static void gameTask(void* pvParameters) {
  */
 static void webTask(void* pvParameters) {
     WebLog.print("[TASK] Web Task running on Core 0\n");
+    static WebInterface webInterface(gameInstance, WebLog);
+    webInterface.init();
+
+#if CWALL_ENABLE_TWDT
     const esp_err_t wdtErr = esp_task_wdt_add(nullptr);
     if (wdtErr != ESP_OK) {
         WebLog.printf("[WDT] [INFO] Web Task TWDT not active (0x%X)\n", wdtErr);
     }
-
-    static WebInterface webInterface(gameInstance, WebLog);
-    webInterface.init();
+#endif
 
     while (true) {
         webInterface.update();
 
+#if CWALL_ENABLE_TWDT
         esp_task_wdt_reset();
+#endif
         vTaskDelay(pdMS_TO_TICKS(100));
     }
 }
@@ -217,17 +235,21 @@ static void webTask(void* pvParameters) {
  */
 static void ledTask(void* pvParameters) {
     WebLog.print("[TASK] LED Task running on Core 1\n");
+    leds.init();
+
+#if CWALL_ENABLE_TWDT
     const esp_err_t wdtErr = esp_task_wdt_add(nullptr);
     if (wdtErr != ESP_OK) {
         WebLog.printf("[WDT] [INFO] LED Task TWDT not active (0x%X)\n", wdtErr);
     }
-
-    leds.init();
+#endif
 
     while (true) {
         leds.show();
 
+#if CWALL_ENABLE_TWDT
         esp_task_wdt_reset();
+#endif
         vTaskDelay(pdMS_TO_TICKS(16));
     }
 }
@@ -237,14 +259,19 @@ static void ledTask(void* pvParameters) {
  */
 static void heartbeatTask(void* pvParameters) {
     WebLog.print("[TASK] Heartbeat Task running on Core 1\n");
+
+#if CWALL_ENABLE_TWDT
     const esp_err_t wdtErr = esp_task_wdt_add(nullptr);
     if (wdtErr != ESP_OK) {
         WebLog.printf("[WDT] [INFO] Heartbeat Task TWDT not active (0x%X)\n", wdtErr);
     }
+#endif
 
     while (true) {
         heartbeat.update();
+#if CWALL_ENABLE_TWDT
         esp_task_wdt_reset();
+#endif
         vTaskDelay(pdMS_TO_TICKS(30));
     }
 }

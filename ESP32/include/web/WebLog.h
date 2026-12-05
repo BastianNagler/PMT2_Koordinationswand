@@ -5,7 +5,6 @@
 #include <cstdint>
 #include <cstddef>
 #include <mutex>
-#include <array>
 
 /** Maximum number of log lines retained in the ring buffer. */
 inline constexpr size_t MAX_LOG_LINES = 500;
@@ -17,15 +16,17 @@ inline constexpr size_t MAX_LOG_LINE_LEN = 128;
 using LogSubscriberFilter = bool (*)(const uint32_t clientId, const void* const context);
 
 /**
- * Thread-safe, statically allocated circular log buffer.
+ * Thread-safe, zero-runtime-allocation circular log buffer.
  *
  * Real-time tasks (`inputTask`, `gameTask`, `ledTask`) write to this buffer
- * with strictly zero dynamic heap allocations. WebSocket distribution is decoupled
- * and performed solely inside the lower-priority `webTask`.
+ * without dynamic heap allocations. Log history storage is allocated once in
+ * PSRAM during boot via `init()`, and WebSocket distribution is performed solely
+ * inside `webTask`.
  */
 class WebLogClass : public Print {
 private:
-    char ringBuffer[MAX_LOG_LINES][MAX_LOG_LINE_LEN];
+    char (*ringBuffer)[MAX_LOG_LINE_LEN] = nullptr;
+    char (*historySnapshot)[MAX_LOG_LINE_LEN] = nullptr;
     size_t ringHead = 0;
     size_t ringCount = 0;
     size_t totalLogged = 0;
@@ -36,9 +37,10 @@ private:
 
     AsyncWebSocket* webSocket = nullptr;
     mutable std::mutex logMutex;
+    mutable std::mutex historyMutex;
 
-    void appendChar(const uint8_t c);
-    void commitCurrentLine();
+    bool appendChar(const uint8_t c, char* const outLine, size_t& outLen);
+    bool commitCurrentLine(char* const outLine, size_t& outLen);
 
 public:
     WebLogClass();
@@ -47,7 +49,24 @@ public:
     WebLogClass& operator=(const WebLogClass&) = delete;
 
     /**
-     * Writes a single character to Serial and appends to the internal line buffer.
+     * Allocates the log ring buffer and history snapshot buffer once in Octal PSRAM.
+     *
+     * @note Must be called once during `setup()` before tasks start logging.
+     */
+    void init();
+
+    /**
+     * Formats and logs a message using a fixed stack buffer, preventing heap allocations
+     * performed by `Print::printf()` for messages longer than 64 characters.
+     *
+     * @param[in] format `printf`-style format string.
+     *
+     * @return Number of bytes written to the log buffer.
+     */
+    size_t printf(const char* const format, ...) __attribute__((format(printf, 2, 3)));
+
+    /**
+     * Writes a single character to the internal line buffer and flushes completed lines to Serial.
      *
      * @param[in] c Character byte to write.
      *
@@ -56,7 +75,7 @@ public:
     size_t write(const uint8_t c) override;
 
     /**
-     * Writes an array of character bytes to Serial and internal line buffer.
+     * Writes an array of character bytes to the internal line buffer and flushes completed lines to Serial.
      *
      * @param[in] buffer Pointer to data bytes.
      * @param[in] size Number of bytes to write.
@@ -83,8 +102,6 @@ public:
 
     /**
      * Exports all currently held log lines into an ArduinoJson document.
-     *
-     * @note Must only be invoked from within `webTask` context.
      *
      * @return Serialized JSON string containing full log history array.
      */

@@ -124,13 +124,13 @@ Ziel: Optimale Scheduling-Hierarchie, Schutz der Core 1 Echtzeit-Tasks vor Netzw
 
 Ziel: 100 % Einhaltung der Zero-Allocation-Regel in Echtzeit-Tasks, Freigabe von >120 KB internem SRAM sowie voller Schutz vor USB-CDC-Blockaden und IRAM-Überlauf.
 
-- [ ] **6.1 Eliminierung versteckter `malloc()`-Aufrufe in `WebLog::printf` & USB-CDC Blockade-Schutz**
+- [x] **6.1 Eliminierung versteckter `malloc()`-Aufrufe in `WebLog::printf` & USB-CDC Blockade-Schutz**
   - Problem: `WebLogClass` erbt `Print::printf()` aus dem Arduino-ESP32-Core, welches ab > 64 Zeichen (z. B. `[INPUT] Box ...` in `inputTask` mit ~84 Zeichen) intern `malloc()`/`free()` im Echtzeit-Task aufruft. Zudem schreibt `WebLog::appendChar()` jedes Zeichen einzeln per `Serial.write()` unter gehaltenem `logMutex`: Bei aktivem `ARDUINO_USB_CDC_ON_BOOT=1` und angeschlossenem USB-Kabel ohne offenen seriellen Monitor kann der USB-CDC-TX-Puffer bis zum Timeout blockieren und `inputTask`/`gameTask` ausbremsen.
   - Maßnahme: Eigenes `WebLogClass::printf()` mit festem Stack-Puffer (`char buf[MAX_LOG_LINE_LEN]`, `vsnprintf`) implementieren, `Serial.setTxTimeoutMs(0)` in `setup()` setzen und `Serial.write()` zeilenweise / nicht-blockierend ausführen.
-- [ ] **6.2 Auslagerung des `WebLog`-Puffers in PSRAM, Beseitigung des `getLogsJson()` Data Race & Early-Exit**
+- [x] **6.2 Auslagerung des `WebLog`-Puffers in PSRAM, Beseitigung des `getLogsJson()` Data Race & Early-Exit**
   - Problem: `ringBuffer[500][128]` (64 KB) und `static char tempBuffer[500][128]` (64 KB) in `WebLog.cpp` belegen zusammen **128 KB (80 %) des gesamten internen `.bss`-SRAMs**, obwohl 8 MB PSRAM vorhanden sind. Zudem wird `getLogsJson()` aus `onEvent()` (`AsyncTCP`-Task) aufgerufen, sodass parallele Aufrufe auf dem ungeschützten `static tempBuffer` ein Data Race verursachen und eine riesige >64-KB-JSON-`String`-Allokation am Stück auslösen. Außerdem serialisiert `flushPendingLogs()` alle 100 ms JSON-Strings auf dem Heap, selbst wenn kein einziger Client `/logs.html` abonniert hat (`ws.count() > 0` durch normale Spieler).
   - Maßnahme: `ringBuffer` per `EXT_RAM_BSS_ATTR` in PSRAM legen, `static tempBuffer` eliminieren (History seiten-/chunkweise oder über PSRAM-Puffer unter sauberer Synchronisation senden) und in `flushPendingLogs()` sofort abbrechen, wenn kein aktiver Log-Subscriber existiert.
-- [ ] **6.3 Trennung von `release`- / `debug`-Build-Profilen (IRAM bei 100,0 %!) & TWDT-Reaktivierung**
+- [x] **6.3 Trennung von `release`- / `debug`-Build-Profilen (IRAM bei 100,0 %!) & TWDT-Reaktivierung**
   - Problem: `platformio.ini` erzwingt dauerhaft `build_type = debug` und `-O0`. Dadurch ist das **IRAM zu 100,0 % voll (`16384 / 16384 Bytes`, `0 Bytes` Reserve!)** und Echtzeit-/FastLED-Code läuft um Faktor 3–5 langsamer. Zusätzlich ist die Initialisierung des Task Watchdog Timers (TWDT) in `main.cpp` (Zeilen 100–111) aktuell auskommentiert und `custom_panic_handler` ruft im Exception-Kontext `ws2812Write()` auf (Gefahr eines Double-Faults im Crash-Fall).
   - Maßnahme: `platformio.ini` in ein Standard-Release-Environment (`-O2`, aktiver TWDT mit sauberer Core-Konfiguration) und ein explizites Debug-Environment (`-O0 -g`, ohne TWDT für JTAG-Breakpoints) aufteilen; Panic-Handler auf minimalen ROM-/Register-sicheren Code beschränken.
 
