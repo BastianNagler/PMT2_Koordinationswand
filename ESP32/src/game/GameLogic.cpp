@@ -2,8 +2,6 @@
 #include "game/GameRenderer.h"
 #include "web/WebLog.h"
 
-static constexpr uint8_t INVALID_TARGET = 99;
-
 GameLogic::GameLogic(const SensorState &sensorState, LedDriver &ledDriver)
     : sensors(sensorState), leds(ledDriver) {}
 
@@ -15,15 +13,6 @@ void GameLogic::init()
     activeMatchDurationMs = settingsManager.getCopy().gameDurationMs;
     pendingDurationMs = 0;
     cooldownStartTime = millis();
-}
-
-uint8_t GameLogic::getRandomGenerator(const uint8_t min, const uint8_t max) const
-{
-    if (min >= max)
-    {
-        return min;
-    }
-    return static_cast<uint8_t>(esp_random() % (max - min) + min);
 }
 
 void GameLogic::set_next_target(const uint8_t player)
@@ -58,7 +47,7 @@ void GameLogic::set_next_target(const uint8_t player)
     }
 
     const uint8_t nextField = (candidateCount > 0)
-                                  ? candidates[getRandomGenerator(0, static_cast<uint8_t>(candidateCount))]
+                                  ? candidates[esp_random() % candidateCount]
                                   : colStart;
 
     *currentTarget = nextField;
@@ -343,7 +332,6 @@ uint32_t GameLogic::getGameStartTime() const
 
 GameSettings GameLogic::getSettings() const
 {
-    std::lock_guard<std::mutex> lock(stateMutex);
     return settingsManager.getCopy();
 }
 
@@ -359,13 +347,11 @@ uint32_t GameLogic::getGameDurationMs() const
 
 std::array<HighscoreEntry, NUM_HIGHSCORES> GameLogic::getHighscoresCopy(const bool isDefaultTime) const
 {
-    std::lock_guard<std::mutex> lock(stateMutex);
     return highscoreManager.getHighscoresCopy(isDefaultTime);
 }
 
 void GameLogic::updateHighscoreName(const int index, const char *const newName, const bool isDefaultTime)
 {
-    std::lock_guard<std::mutex> lock(stateMutex);
     highscoreManager.updateHighscoreName(index, newName, isDefaultTime);
 }
 
@@ -416,7 +402,6 @@ void GameLogic::setAutoStart(const bool enabled, const uint32_t intervalMs)
 
 void GameLogic::reset60sHighscore()
 {
-    std::lock_guard<std::mutex> lock(stateMutex);
     highscoreManager.reset60sHighscore();
 }
 
@@ -429,6 +414,5 @@ void GameLogic::flushPersistence()
 void GameLogic::setColors(const uint32_t startAnim, const uint32_t p1, const uint32_t p2,
                           const uint32_t p1Ripple, const uint32_t p2Ripple)
 {
-    std::lock_guard<std::mutex> lock(stateMutex);
     settingsManager.setColors(startAnim, p1, p2, p1Ripple, p2Ripple);
 }

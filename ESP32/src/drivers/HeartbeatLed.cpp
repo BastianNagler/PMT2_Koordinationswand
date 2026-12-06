@@ -1,4 +1,8 @@
 #include "drivers/HeartbeatLed.h"
+#include <FastLED.h>
+#include <WS2812Write.h>
+#include <cstdint>
+#include "config.h"
 #include "web/WebLog.h"
 
 void HeartbeatLed::update()

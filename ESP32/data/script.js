@@ -223,7 +223,6 @@ function showEditForm(index, oldName){
 
     document.getElementById("playerNameInput").value = oldName;
     show(document.getElementById("nameInputSection"));
-    document.getElementById("playerNameInput").innerHtml = oldName;
     document.getElementById("playerNameInput").focus();
 }
 

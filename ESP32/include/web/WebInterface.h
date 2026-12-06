@@ -51,8 +51,8 @@ private:
 
     void broadcastWs(const String &message);
     void sendStateToClient(AsyncWebSocketClient *const client);
-    void handleWsEvent(AsyncWebSocket *const serverInstance, AsyncWebSocketClient *const client,
-                       const AwsEventType type, void *const arg, uint8_t *const data, const size_t len);
+    void handleWsEvent(AsyncWebSocketClient *const client, const AwsEventType type,
+                       void *const arg, uint8_t *const data, const size_t len);
 
     void setupWifiAndDns();
     void registerHttpRoutes();

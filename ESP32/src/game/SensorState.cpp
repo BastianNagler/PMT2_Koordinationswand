@@ -25,18 +25,6 @@ bool SensorState::isPressed(const uint8_t index) const
     return states[index].load(std::memory_order_acquire);
 }
 
-bool SensorState::areAllPressed(const std::initializer_list<uint8_t> indices) const
-{
-    for (const uint8_t index : indices)
-    {
-        if (!isPressed(index))
-        {
-            return false;
-        }
-    }
-    return true;
-}
-
 bool SensorState::areAllPressed(const uint8_t *const indices, const size_t count) const
 {
     if (indices == nullptr || count == 0)

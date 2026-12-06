@@ -2,7 +2,6 @@
 
 #include <WiFi.h>
 #include <ESPmDNS.h>
-#include <AsyncTCP.h>
 #include <LittleFS.h>
 
 #include "web/WebProtocol.h"
@@ -185,11 +184,9 @@ void WebInterface::sendStateToClient(AsyncWebSocketClient *const client)
     }
 }
 
-void WebInterface::handleWsEvent(AsyncWebSocket *const serverInstance, AsyncWebSocketClient *const client,
-                                 const AwsEventType type, void *const arg, uint8_t *const data, const size_t len)
+void WebInterface::handleWsEvent(AsyncWebSocketClient *const client, const AwsEventType type,
+                                 void *const arg, uint8_t *const data, const size_t len)
 {
-    (void)serverInstance;
-
     if (type == WS_EVT_CONNECT)
     {
         const uint32_t freeHeap = ESP.getFreeHeap();
@@ -290,7 +287,6 @@ void WebInterface::setupWifiAndDns()
     WiFi.persistent(false);
     WiFi.disconnect(true);
     WiFi.mode(WIFI_AP);
-    WiFi.setSleep(false);
 
     WiFi.onEvent([this](const WiFiEvent_t event, const WiFiEventInfo_t info)
                  {
@@ -338,7 +334,9 @@ void WebInterface::registerHttpRoutes()
 {
     ws.onEvent([this](AsyncWebSocket *const srv, AsyncWebSocketClient *const client,
                       const AwsEventType type, void *const arg, uint8_t *const data, const size_t len)
-               { handleWsEvent(srv, client, type, arg, data, len); });
+               {
+        (void)srv;
+        handleWsEvent(client, type, arg, data, len); });
     server.addHandler(&ws);
 
     server.on("/favicon.ico", HTTP_GET, [](AsyncWebServerRequest *const request)

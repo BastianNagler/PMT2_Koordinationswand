@@ -71,9 +71,9 @@ bool MCP23018::init(const bool quiet)
 
     const bool shouldLogError = !quiet && !backoffLogged;
 
-    auto handleFailure = [&](const bool checkBackoffNotice) -> bool
+    auto handleFailure = [&]() -> bool
     {
-        if (checkBackoffNotice && initAttempts >= MAX_CONNECTION_ATTEMPTS && !backoffLogged)
+        if (initAttempts >= MAX_CONNECTION_ATTEMPTS && !backoffLogged)
         {
             WebLog.printf("[ERROR] MCP23018 (0x%02X, IRQ=%u) unreachable after %u attempts, entering %lu ms recovery backoff\n",
                           i2cAddress, interruptPin, MAX_CONNECTION_ATTEMPTS,
@@ -93,7 +93,7 @@ bool MCP23018::init(const bool quiet)
                           i2cAddress, interruptPin, getI2CErrorStr(pingErr), pingErr,
                           initAttempts, MAX_CONNECTION_ATTEMPTS);
         }
-        return handleFailure(true);
+        return handleFailure();
     }
 
     WebLog.printf("[IO-EXPANDER] MCP23018 (0x%02X, IRQ=%u) connected\n", i2cAddress, interruptPin);
@@ -131,7 +131,7 @@ bool MCP23018::init(const bool quiet)
                           i2cAddress, interruptPin, getI2CErrorStr(configErr), configErr,
                           initAttempts, MAX_CONNECTION_ATTEMPTS);
         }
-        return handleFailure(true);
+        return handleFailure();
     }
 
     uint16_t dummy = 0;
@@ -142,9 +142,8 @@ bool MCP23018::init(const bool quiet)
             WebLog.printf("[ERROR] MCP23018 (0x%02X, IRQ=%u) initial read failed (attempt %u/%u)\n",
                           i2cAddress, interruptPin, initAttempts, MAX_CONNECTION_ATTEMPTS);
         }
-        return handleFailure(true);
+        return handleFailure();
     }
-    asm volatile("" : : "g"(dummy) : "memory");
 
     pinMode(interruptPin, INPUT);
     attachInterruptArg(digitalPinToInterrupt(interruptPin), irqHandler, this, RISING);

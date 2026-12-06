@@ -1,11 +1,6 @@
 #pragma once
 
-#include <Arduino.h>
-#include <FastLED.h>
-#include <WS2812Write.h>
 #include <atomic>
-#include <cstdint>
-#include "config.h"
 
 /**
  * Controller for the onboard WS2812 status LED displaying system health.

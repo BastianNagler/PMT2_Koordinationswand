@@ -60,12 +60,14 @@ private:
     GameState gameState = IDLE;
     GameMode currentMode = SINGLE_PLAYER;
 
+    static constexpr uint8_t INVALID_TARGET = NUM_FIELDS;
+
     uint16_t scoreP1 = 0;
     uint16_t scoreP2 = 0;
-    uint8_t targetP1 = NUM_FIELDS + 1;
-    uint8_t targetP2 = NUM_FIELDS + 1;
-    uint8_t lastP1 = NUM_FIELDS + 1;
-    uint8_t lastP2 = NUM_FIELDS + 1;
+    uint8_t targetP1 = INVALID_TARGET;
+    uint8_t targetP2 = INVALID_TARGET;
+    uint8_t lastP1 = INVALID_TARGET;
+    uint8_t lastP2 = INVALID_TARGET;
 
     uint32_t cooldownStartTime = 0;
     uint32_t startAnimStartTime = 0;
@@ -76,7 +78,6 @@ private:
     bool prevStart7 = true;
     bool prevStart15 = true;
 
-    uint8_t getRandomGenerator(const uint8_t min, const uint8_t max) const;
     void set_next_target(const uint8_t player);
     void handleIdleState(const uint32_t currentTime);
     void handleStartAnimState(const uint32_t currentTime);

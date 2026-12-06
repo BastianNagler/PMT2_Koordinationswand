@@ -4,7 +4,6 @@
 #include <atomic>
 #include <cstddef>
 #include <cstdint>
-#include <initializer_list>
 #include "config.h"
 
 /**
@@ -43,15 +42,6 @@ public:
     bool isPressed(const uint8_t index) const;
 
     /**
-     * Checks if all sensor fields in the given initializer list are simultaneously pressed.
-     *
-     * @param[in] indices Initializer list of sensor indices to verify.
-     *
-     * @return `true` if every specified sensor is pressed, `false` otherwise.
-     */
-    bool areAllPressed(const std::initializer_list<uint8_t> indices) const;
-
-    /**
      * Checks if all sensor fields in the given array are simultaneously pressed.
      *
      * @param[in] indices Pointer to array of sensor indices to verify.
@@ -60,16 +50,6 @@ public:
      * @return `true` if every specified sensor is pressed, `false` otherwise.
      */
     bool areAllPressed(const uint8_t *const indices, const size_t count) const;
-
-    /**
-     * Retrieves the total number of sensor fields managed by this container.
-     *
-     * @return Maximum supported field count (`NUM_FIELDS`).
-     */
-    constexpr size_t size() const
-    {
-        return NUM_FIELDS;
-    }
 
     /**
      * Resets all sensor states to unpressed (`false`).

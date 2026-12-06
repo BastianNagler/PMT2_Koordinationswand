@@ -39,15 +39,12 @@ bool IoExpander::initExpanders(const bool quiet)
 
 void IoExpander::seedInitialStates(SensorState &sensorState, const uint8_t numFields)
 {
-    if constexpr (ENABLE_SENSOR_16_ERRATA)
+    if constexpr (ENABLE_SENSOR_16_ERRATA && SENSOR_16_OVERRIDE_FIELD < NUM_FIELDS)
     {
-        if (SENSOR_16_OVERRIDE_FIELD < numFields)
-        {
-            const bool s16Pressed = (digitalRead(SENSOR_16_OVERRIDE_PIN) == HIGH);
-            stableStates[SENSOR_16_OVERRIDE_FIELD] = s16Pressed;
-            debounceCounters[SENSOR_16_OVERRIDE_FIELD] = 0;
-            sensorState.setPressed(SENSOR_16_OVERRIDE_FIELD, s16Pressed);
-        }
+        const bool s16Pressed = (digitalRead(SENSOR_16_OVERRIDE_PIN) == HIGH);
+        stableStates[SENSOR_16_OVERRIDE_FIELD] = s16Pressed;
+        debounceCounters[SENSOR_16_OVERRIDE_FIELD] = 0;
+        sensorState.setPressed(SENSOR_16_OVERRIDE_FIELD, s16Pressed);
     }
 
     for (uint8_t i = 0; i < num_io_exp; i++)
@@ -119,17 +116,14 @@ bool IoExpander::init(SensorState &sensorState, const uint8_t numFields)
 
 bool IoExpander::read(SensorState &sensorState, const uint8_t numFields)
 {
-    if constexpr (ENABLE_SENSOR_16_ERRATA)
+    if constexpr (ENABLE_SENSOR_16_ERRATA && SENSOR_16_OVERRIDE_FIELD < NUM_FIELDS)
     {
-        if (SENSOR_16_OVERRIDE_FIELD < numFields)
+        const bool s16Pressed = (digitalRead(SENSOR_16_OVERRIDE_PIN) == HIGH);
+        if (updateDebouncedField(sensorState, SENSOR_16_OVERRIDE_FIELD, s16Pressed))
         {
-            const bool s16Pressed = (digitalRead(SENSOR_16_OVERRIDE_PIN) == HIGH);
-            if (updateDebouncedField(sensorState, SENSOR_16_OVERRIDE_FIELD, s16Pressed))
-            {
-                WebLog.printf("[INPUT] Box %u Override (GPIO %u) -> %s\n",
-                              SENSOR_16_OVERRIDE_FIELD, SENSOR_16_OVERRIDE_PIN,
-                              s16Pressed ? "PRESSED" : "RELEASED");
-            }
+            WebLog.printf("[INPUT] Box %u Override (GPIO %u) -> %s\n",
+                          SENSOR_16_OVERRIDE_FIELD, SENSOR_16_OVERRIDE_PIN,
+                          s16Pressed ? "PRESSED" : "RELEASED");
         }
     }
 

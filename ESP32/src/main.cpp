@@ -1,10 +1,7 @@
 #include <Arduino.h>
 #include <WiFi.h>
 #include <Wire.h>
-#include <esp_attr.h>
-#include <esp_rom_sys.h>
 #include <esp_system.h>
-#include <esp_timer.h>
 #include <esp_task_wdt.h>
 #include <LittleFS.h>
 #include <cstdint>
@@ -200,7 +197,7 @@ static void inputTask(void* pvParameters) {
  * Core game task calculating transitions and animations at 100 Hz.
  */
 static void gameTask(void* pvParameters) {
-    WebLog.print("[TASK] Game Task running on Core 1 \n");
+    WebLog.print("[TASK] Game Task running on Core 1\n");
     if (inputReadySem != nullptr) {
         xSemaphoreTake(inputReadySem, pdMS_TO_TICKS(500));
     }

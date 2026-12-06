@@ -23,6 +23,8 @@ struct WebCommandResult
 class WebProtocol
 {
 public:
+    WebProtocol() = delete;
+
     /**
      * Serializes a live score update message.
      *

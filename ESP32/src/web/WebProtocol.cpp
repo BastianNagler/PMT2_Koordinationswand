@@ -39,7 +39,6 @@ String WebProtocol::buildScoreJson(const uint16_t scoreP1, const uint16_t scoreP
     doc["action"] = "update counter";
     doc["scoreP1"] = scoreP1;
     doc["scoreP2"] = scoreP2;
-    doc["counterValue"] = scoreP1;
 
     String output;
     serializeJson(doc, output);
