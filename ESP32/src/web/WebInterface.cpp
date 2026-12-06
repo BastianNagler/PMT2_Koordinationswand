@@ -341,9 +341,6 @@ void WebInterface::registerHttpRoutes()
                { handleWsEvent(srv, client, type, arg, data, len); });
     server.addHandler(&ws);
 
-    server.on("/highscores.dat", HTTP_GET, [](AsyncWebServerRequest *const request)
-              { request->send(403, "text/plain", "Forbidden"); });
-
     server.on("/favicon.ico", HTTP_GET, [](AsyncWebServerRequest *const request)
               { request->send(204); });
 
@@ -483,7 +480,7 @@ void WebInterface::update()
     const uint16_t scoreP2 = game.getScoreP2();
 
     cleanupClientsAndLogs();
-    game.flushHighscores();
+    game.flushPersistence();
 
     if (currentState != lastGameState)
     {

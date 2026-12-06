@@ -1,37 +1,81 @@
 #include "game/HighscoreManager.h"
+#include <Preferences.h>
 #include <cstring>
+#include <esp_rom_crc.h>
 #include "web/WebLog.h"
 
 static constexpr const char *HIGHSCORE_PLACEHOLDER_NAME = "Insert Name";
-static constexpr const char *HIGHSCORE_FILE_PATH = "/highscores.dat";
+static constexpr const char *NVS_HIGHSCORE_NAMESPACE = "cwall";
+static constexpr const char *NVS_HIGHSCORE_KEY = "highscores";
+static constexpr uint32_t HIGHSCORE_MAGIC = 0x43574853UL;
+static constexpr uint16_t HIGHSCORE_VERSION = 1;
+
+static_assert(sizeof(HighscoreEntry) == sizeof(uint16_t) + MAX_NAME_LEN,
+              "Unexpected padding in HighscoreEntry");
+
+struct PersistedHighscoreHeader
+{
+    uint32_t magic;
+    uint16_t version;
+    uint16_t entryCount;
+    uint32_t crc32;
+};
+
+struct PersistedHighscores
+{
+    PersistedHighscoreHeader header;
+    std::array<HighscoreEntry, NUM_HIGHSCORES> entries;
+};
+
+static uint32_t computeHighscoreCrc(const std::array<HighscoreEntry, NUM_HIGHSCORES> &entries)
+{
+    return esp_rom_crc32_le(0, reinterpret_cast<const uint8_t *>(entries.data()), sizeof(entries));
+}
 
 void HighscoreManager::load()
 {
     std::lock_guard<std::recursive_mutex> lock(mtx);
     dirty60 = false;
+    highscores60.fill({});
 
-    if (LittleFS.exists(HIGHSCORE_FILE_PATH))
+    Preferences prefs;
+    if (!prefs.begin(NVS_HIGHSCORE_NAMESPACE, true))
     {
-        File file = LittleFS.open(HIGHSCORE_FILE_PATH, "r");
-        if (file)
+        WebLog.print("[HIGHSCORE] No persisted highscores in NVS, initializing defaults\n");
+        clearDynamicHighscores();
+        return;
+    }
+
+    PersistedHighscores stored{};
+    const size_t bytesRead = prefs.getBytes(NVS_HIGHSCORE_KEY, &stored, sizeof(stored));
+    prefs.end();
+
+    if (bytesRead == 0)
+    {
+        WebLog.print("[HIGHSCORE] No persisted highscores in NVS, initializing defaults\n");
+        clearDynamicHighscores();
+        return;
+    }
+
+    const bool headerValid = (bytesRead == sizeof(stored)) &&
+                             (stored.header.magic == HIGHSCORE_MAGIC) &&
+                             (stored.header.version == HIGHSCORE_VERSION) &&
+                             (stored.header.entryCount == NUM_HIGHSCORES);
+    const bool crcValid = headerValid &&
+                          (stored.header.crc32 == computeHighscoreCrc(stored.entries));
+
+    if (crcValid)
+    {
+        highscores60 = stored.entries;
+        for (HighscoreEntry &entry : highscores60)
         {
-            const size_t bytesRead = file.read(reinterpret_cast<uint8_t *>(highscores60.data()), sizeof(highscores60));
-            file.close();
-            if (bytesRead == sizeof(highscores60))
-            {
-                WebLog.print("[HIGHSCORE] Loaded highscores from LittleFS\n");
-            }
-            else
-            {
-                WebLog.print("[HIGHSCORE] File corrupt, re-initializing defaults\n");
-                highscores60.fill({});
-            }
+            entry.name[MAX_NAME_LEN - 1] = '\0';
         }
+        WebLog.print("[HIGHSCORE] Loaded highscores from NVS\n");
     }
     else
     {
-        WebLog.print("[HIGHSCORE] No persistent file found, initializing defaults\n");
-        highscores60.fill({});
+        WebLog.print("[HIGHSCORE] Persisted highscores corrupt or incompatible, initializing defaults\n");
     }
 
     clearDynamicHighscores();
@@ -64,19 +108,28 @@ void HighscoreManager::flushIfDirty()
         dirty60 = false;
     }
 
-    File file = LittleFS.open(HIGHSCORE_FILE_PATH, "w");
-    if (file)
+    PersistedHighscores payload{};
+    payload.header.magic = HIGHSCORE_MAGIC;
+    payload.header.version = HIGHSCORE_VERSION;
+    payload.header.entryCount = static_cast<uint16_t>(NUM_HIGHSCORES);
+    payload.entries = snapshot;
+    payload.header.crc32 = computeHighscoreCrc(payload.entries);
+
+    size_t written = 0;
+    Preferences prefs;
+    if (prefs.begin(NVS_HIGHSCORE_NAMESPACE, false))
     {
-        const size_t written = file.write(reinterpret_cast<const uint8_t *>(snapshot.data()), sizeof(snapshot));
-        file.close();
-        if (written == sizeof(snapshot))
-        {
-            WebLog.print("[HIGHSCORE] Flushed 60s highscores to LittleFS\n");
-            return;
-        }
+        written = prefs.putBytes(NVS_HIGHSCORE_KEY, &payload, sizeof(payload));
+        prefs.end();
     }
 
-    WebLog.print("[ERROR] Failed to write highscores to LittleFS\n");
+    if (written == sizeof(payload))
+    {
+        WebLog.print("[HIGHSCORE] Flushed 60s highscores to NVS\n");
+        return;
+    }
+
+    WebLog.print("[ERROR] Failed to write highscores to NVS\n");
     std::lock_guard<std::recursive_mutex> lock(mtx);
     dirty60 = true;
 }

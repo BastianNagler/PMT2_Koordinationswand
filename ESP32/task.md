@@ -164,11 +164,11 @@ Ziel: Ausschluss von Zahlenüberläufen, unfairen Mehrfachtreffern und Dateiverl
 - [x] **8.2 Schutz vor Gratis-Treffern bei gehaltenen oder klemmenden Sensoren während `PLAYING`**
   - Problem: In `handlePlayingState()` wird aktuell auf Pegel (`sensors.isPressed(target)`) statt auf steigende Flanke geprüft. Lehnt sich ein Spieler gleichzeitig auf ein zweites Feld oder klemmt ein Sensor mechanisch auf `HIGH`, wird dieses Feld sofort in 0 ms als Treffer gewertet, sobald der Zufallsgenerator es auswählt.
   - Maßnahme: Treffererkennung in `PLAYING` auf steigende Flanke (`pressed && !prevPressed`) umstellen und aktuell gedrückte Felder bei `set_next_target()` nach Möglichkeit überspringen.
-- [ ] **8.3 Atomares LittleFS-Speichern mit Versions-/CRC-Header & persistente `GameSettings`**
+- [x] **8.3 Einheitliche NVS-Persistenz mit Versions-/CRC-Header für Highscores & `GameSettings`**
   - Problem:
     1. `HighscoreManager::flushIfDirty()` öffnet `/highscores.dat` direkt mit `"w"` (sofortiges Truncate auf 0 Byte). Fällt während des Schreibvorgangs der Strom an der Wand aus, sind alle 60s-Highscores gelöscht; zudem fehlt ein Magic-/Versions-/CRC-Header zur Erkennung von Strukturänderungen (z. B. `uint16_t` Score).
     2. Konfigurierte Farben und Spieldauer (`GameSettings`) liegen nur im RAM und gehen bei jedem Ausschalten der Wand verloren.
-  - Maßnahme: Atomares Speichern über temporäre Datei (`/highscores.tmp` schreiben -> `flush` -> `LittleFS.rename()`), Header + Prüfsumme ergänzen und `GameSettings` ebenfalls persistent (NVS `Preferences` oder atomare LittleFS-Datei) ablegen.
+  - Maßnahme: Einheitliche, stromausfallsichere Persistenz über NVS (`Preferences`) mit Magic-/Version-/CRC32-Header für `HighscoreManager` und den neu ausgelagerten `SettingsManager` (überlebt `uploadfs`, keine HTTP-Exposition).
 - [x] **8.4 Konsistente Memory-Order in `SensorState`**
   - Problem: `SensorState` nutzt `std::array<std::atomic<bool>, NUM_FIELDS>` (bewusst ohne 32-/64-Bit-Feldgrenze), mischt dabei aber `memory_order_relaxed` (`setPressed`/`isPressed`) mit `memory_order_release` (`clear`).
   - Maßnahme: `std::array<std::atomic<bool>, NUM_FIELDS>` beibehalten und einheitlich `memory_order_release` (Stores) bzw. `memory_order_acquire` (Loads) verwenden.

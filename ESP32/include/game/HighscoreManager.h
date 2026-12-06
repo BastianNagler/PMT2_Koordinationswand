@@ -1,7 +1,6 @@
 #pragma once
 
 #include <Arduino.h>
-#include <LittleFS.h>
 #include <array>
 #include <cstdint>
 #include <cstddef>
@@ -27,7 +26,7 @@ struct HighscoreEntry
 };
 
 /**
- * Manages persistent (LittleFS) and dynamic game highscores with thread safety.
+ * Manages persistent (NVS) and dynamic game highscores with thread safety.
  */
 class HighscoreManager
 {
@@ -44,7 +43,7 @@ public:
     HighscoreManager &operator=(const HighscoreManager &) = delete;
 
     /**
-     * Loads highscores from LittleFS storage or re-initializes table if absent or corrupt.
+     * Loads highscores from NVS storage or re-initializes table if absent or corrupt.
      */
     void load();
 
@@ -80,12 +79,12 @@ public:
     void clearDynamicHighscores();
 
     /**
-     * Clears persistent 60s highscore table and marks it dirty for asynchronous LittleFS flush.
+     * Clears persistent 60s highscore table and marks it dirty for asynchronous NVS flush.
      */
     void reset60sHighscore();
 
     /**
-     * Writes the 60-second highscore table to LittleFS if pending changes exist.
+     * Writes the 60-second highscore table to NVS if pending changes exist.
      *
      * @note Must be called from a non-real-time task (`webTask`).
      */

@@ -10,8 +10,9 @@ GameLogic::GameLogic(const SensorState &sensorState, LedDriver &ledDriver)
 void GameLogic::init()
 {
     std::lock_guard<std::mutex> lock(stateMutex);
+    settingsManager.load();
     highscoreManager.load();
-    activeMatchDurationMs = settings.gameDurationMs;
+    activeMatchDurationMs = settingsManager.getCopy().gameDurationMs;
     pendingDurationMs = 0;
     cooldownStartTime = millis();
 }
@@ -62,9 +63,10 @@ void GameLogic::set_next_target(const uint8_t player)
 
     *currentTarget = nextField;
     *lastTarget = nextField;
+    const GameSettings currentSettings = settingsManager.getCopy();
     const uint32_t targetColor = (currentMode == SINGLE_PLAYER || player == 1)
-                                     ? settings.colorP1
-                                     : settings.colorP2;
+                                     ? currentSettings.colorP1
+                                     : currentSettings.colorP2;
     WebLog.printf("[GAME] P%u target -> Box %u (R%u C%u, #%06lX)\n",
                   player, *currentTarget, *currentTarget / NUM_COLUMNS, *currentTarget % NUM_COLUMNS,
                   static_cast<unsigned long>(targetColor & 0xFFFFFF));
@@ -107,9 +109,10 @@ void GameLogic::run(const uint32_t currentTime)
         }
     }
 
+    const GameSettings renderSettings = settingsManager.getCopy();
     GameRenderer::render(leds, {gameState,
                                 currentMode,
-                                settings,
+                                renderSettings,
                                 currentTime,
                                 startAnimStartTime,
                                 targetP1,
@@ -139,8 +142,9 @@ void GameLogic::handleIdleState(const uint32_t currentTime)
     prevStart7 = pressed7;
     prevStart15 = pressed15;
 
-    const bool autoStart = settings.autoStartEnabled &&
-                           (currentTime - cooldownStartTime >= settings.autoStartIntervalMs);
+    const GameSettings currentSettings = settingsManager.getCopy();
+    const bool autoStart = currentSettings.autoStartEnabled &&
+                           (currentTime - cooldownStartTime >= currentSettings.autoStartIntervalMs);
 
     if (start0 || start7 || start15 || autoStart)
     {
@@ -152,7 +156,7 @@ void GameLogic::handleIdleState(const uint32_t currentTime)
         lastP2 = INVALID_TARGET;
         ripples = {};
 
-        activeMatchDurationMs = settings.gameDurationMs;
+        activeMatchDurationMs = currentSettings.gameDurationMs;
 
         if (start0 || autoStart)
         {
@@ -276,17 +280,16 @@ void GameLogic::handleCooldownState(const uint32_t currentTime)
 
         if (pendingDurationMs != 0)
         {
-            settings.gameDurationMs = pendingDurationMs;
-            if (settings.gameDurationMs != DEFAULT_MATCH_DURATION_MS)
+            if (pendingDurationMs != DEFAULT_MATCH_DURATION_MS)
             {
                 highscoreManager.clearDynamicHighscores();
             }
             WebLog.printf("[GAME] Applied queued game duration: %u ms for next match\n",
-                          settings.gameDurationMs);
+                          pendingDurationMs);
             pendingDurationMs = 0;
         }
 
-        activeMatchDurationMs = settings.gameDurationMs;
+        activeMatchDurationMs = settingsManager.getCopy().gameDurationMs;
         prevStart0 = sensors.isPressed(START_BUTTON_SINGLE);
         prevStart7 = (NUM_FIELDS > START_BUTTON_MULTI_PRIMARY)
                          ? sensors.isPressed(START_BUTTON_MULTI_PRIMARY)
@@ -341,12 +344,7 @@ uint32_t GameLogic::getGameStartTime() const
 GameSettings GameLogic::getSettings() const
 {
     std::lock_guard<std::mutex> lock(stateMutex);
-    GameSettings copy = settings;
-    if (pendingDurationMs != 0)
-    {
-        copy.gameDurationMs = pendingDurationMs;
-    }
-    return copy;
+    return settingsManager.getCopy();
 }
 
 uint32_t GameLogic::getGameDurationMs() const
@@ -356,7 +354,7 @@ uint32_t GameLogic::getGameDurationMs() const
     {
         return activeMatchDurationMs;
     }
-    return (pendingDurationMs != 0) ? pendingDurationMs : settings.gameDurationMs;
+    return settingsManager.getCopy().gameDurationMs;
 }
 
 std::array<HighscoreEntry, NUM_HIGHSCORES> GameLogic::getHighscoresCopy(const bool isDefaultTime) const
@@ -374,9 +372,9 @@ void GameLogic::updateHighscoreName(const int index, const char *const newName, 
 void GameLogic::applyNewDuration(const uint32_t newDuration)
 {
     std::lock_guard<std::mutex> lock(stateMutex);
-    if (newDuration < MIN_MATCH_DURATION_MS || newDuration > MAX_MATCH_DURATION_MS)
+    const uint32_t previousDuration = settingsManager.getCopy().gameDurationMs;
+    if (!settingsManager.setGameDuration(newDuration))
     {
-        WebLog.printf("[ERROR] applyNewDuration: invalid duration %u ms rejected\n", newDuration);
         return;
     }
 
@@ -389,9 +387,8 @@ void GameLogic::applyNewDuration(const uint32_t newDuration)
     else
     {
         pendingDurationMs = 0;
-        if (settings.gameDurationMs != newDuration)
+        if (previousDuration != newDuration)
         {
-            settings.gameDurationMs = newDuration;
             activeMatchDurationMs = newDuration;
             if (newDuration != DEFAULT_MATCH_DURATION_MS)
             {
@@ -405,21 +402,16 @@ void GameLogic::applyNewDuration(const uint32_t newDuration)
 void GameLogic::setAutoStart(const bool enabled, const uint32_t intervalMs)
 {
     std::lock_guard<std::mutex> lock(stateMutex);
-    if (intervalMs < MIN_MATCH_DURATION_MS || intervalMs > MAX_MATCH_DURATION_MS)
+    const bool wasEnabled = settingsManager.getCopy().autoStartEnabled;
+    if (!settingsManager.setAutoStart(enabled, intervalMs))
     {
-        WebLog.printf("[ERROR] setAutoStart: invalid interval %u ms rejected\n", intervalMs);
         return;
     }
 
-    if (enabled && !settings.autoStartEnabled && gameState == IDLE)
+    if (enabled && !wasEnabled && gameState == IDLE)
     {
         cooldownStartTime = millis();
     }
-
-    settings.autoStartEnabled = enabled;
-    settings.autoStartIntervalMs = intervalMs;
-    WebLog.printf("[GAME] Auto-start %s (interval=%u ms)\n",
-                  enabled ? "ENABLED" : "DISABLED", intervalMs);
 }
 
 void GameLogic::reset60sHighscore()
@@ -428,24 +420,15 @@ void GameLogic::reset60sHighscore()
     highscoreManager.reset60sHighscore();
 }
 
-void GameLogic::flushHighscores()
+void GameLogic::flushPersistence()
 {
     highscoreManager.flushIfDirty();
+    settingsManager.flushIfDirty();
 }
 
 void GameLogic::setColors(const uint32_t startAnim, const uint32_t p1, const uint32_t p2,
                           const uint32_t p1Ripple, const uint32_t p2Ripple)
 {
     std::lock_guard<std::mutex> lock(stateMutex);
-    settings.colorStartAnim = startAnim;
-    settings.colorP1 = p1;
-    settings.colorP2 = p2;
-    settings.colorP1Ripple = p1Ripple;
-    settings.colorP2Ripple = p2Ripple;
-    WebLog.printf("[GAME] Colors set: Start=#%06lX P1=#%06lX P2=#%06lX Ripple1=#%06lX Ripple2=#%06lX\n",
-                  static_cast<unsigned long>(startAnim & 0xFFFFFF),
-                  static_cast<unsigned long>(p1 & 0xFFFFFF),
-                  static_cast<unsigned long>(p2 & 0xFFFFFF),
-                  static_cast<unsigned long>(p1Ripple & 0xFFFFFF),
-                  static_cast<unsigned long>(p2Ripple & 0xFFFFFF));
+    settingsManager.setColors(startAnim, p1, p2, p1Ripple, p2Ripple);
 }

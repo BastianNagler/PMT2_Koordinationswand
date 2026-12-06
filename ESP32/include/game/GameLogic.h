@@ -8,22 +8,7 @@
 #include "drivers/LedDriver.h"
 #include "game/HighscoreManager.h"
 #include "game/SensorState.h"
-
-// ============================================================================
-// Standard Color Definitions (24-bit 0x00RRGGBB)
-// ============================================================================
-
-inline constexpr uint32_t COLOR_RED = 0x00FF0000;
-inline constexpr uint32_t COLOR_GREEN = 0x0000FF00;
-inline constexpr uint32_t COLOR_BLUE = 0x000000FF;
-inline constexpr uint32_t COLOR_YELLOW = 0x00FFFF00;
-inline constexpr uint32_t COLOR_CYAN = 0x0000FFFF;
-inline constexpr uint32_t COLOR_MAGENTA = 0x00FF00FF;
-inline constexpr uint32_t COLOR_ORANGE = 0x00FFA500;
-inline constexpr uint32_t COLOR_PURPLE = 0x00800080;
-inline constexpr uint32_t COLOR_WHITE = 0x00FFFFFF;
-inline constexpr uint32_t COLOR_GRAY = 0x00AAAAAA;
-inline constexpr uint32_t COLOR_OFF = 0x00000000;
+#include "game/SettingsManager.h"
 
 /**
  * Operational states of the cWall reaction game state machine.
@@ -47,21 +32,6 @@ enum GameMode
 };
 
 /**
- * Configurable game settings adjustable via the web dashboard.
- */
-struct GameSettings
-{
-    uint32_t gameDurationMs = DEFAULT_MATCH_DURATION_MS;
-    bool autoStartEnabled = AUTO_START_GAME;
-    uint32_t autoStartIntervalMs = AUTO_START_INTERVAL_MS;
-    uint32_t colorStartAnim = COLOR_GREEN;
-    uint32_t colorP1 = COLOR_RED;
-    uint32_t colorP2 = COLOR_BLUE;
-    uint32_t colorP1Ripple = 0x00808080;
-    uint32_t colorP2Ripple = 0x00808080;
-};
-
-/**
  * Active per-player hit shockwave animation state.
  */
 struct RippleState
@@ -80,10 +50,10 @@ private:
     const SensorState &sensors;
     LedDriver &leds;
     HighscoreManager highscoreManager;
+    SettingsManager settingsManager;
 
     mutable std::mutex stateMutex;
 
-    GameSettings settings;
     uint32_t activeMatchDurationMs = DEFAULT_MATCH_DURATION_MS;
     uint32_t pendingDurationMs = 0;
 
@@ -129,7 +99,7 @@ public:
     GameLogic &operator=(const GameLogic &) = delete;
 
     /**
-     * Initializes highscore records and prepares the game state.
+     * Loads persisted settings and highscore records and prepares the game state.
      */
     void init();
 
@@ -234,9 +204,11 @@ public:
     void reset60sHighscore();
 
     /**
-     * Flushes pending 60-second highscore changes to LittleFS if dirty.
+     * Flushes pending 60-second highscore changes and modified game settings to NVS if dirty.
+     *
+     * @note Must be called from a non-real-time task (`webTask`).
      */
-    void flushHighscores();
+    void flushPersistence();
 
     /**
      * Atomically sets game visual colors.
