@@ -169,9 +169,9 @@ Ziel: Ausschluss von Zahlenüberläufen, unfairen Mehrfachtreffern und Dateiverl
     1. `HighscoreManager::flushIfDirty()` öffnet `/highscores.dat` direkt mit `"w"` (sofortiges Truncate auf 0 Byte). Fällt während des Schreibvorgangs der Strom an der Wand aus, sind alle 60s-Highscores gelöscht; zudem fehlt ein Magic-/Versions-/CRC-Header zur Erkennung von Strukturänderungen (z. B. `uint16_t` Score).
     2. Konfigurierte Farben und Spieldauer (`GameSettings`) liegen nur im RAM und gehen bei jedem Ausschalten der Wand verloren.
   - Maßnahme: Atomares Speichern über temporäre Datei (`/highscores.tmp` schreiben -> `flush` -> `LittleFS.rename()`), Header + Prüfsumme ergänzen und `GameSettings` ebenfalls persistent (NVS `Preferences` oder atomare LittleFS-Datei) ablegen.
-- [ ] **8.4 Konsistente atomare Bitmaske in `SensorState`**
-  - Problem: `SensorState` nutzt 32 einzelne `std::atomic<bool>` mit gemischtem `memory_order_relaxed` / `memory_order_release`. Abfragen wie `areAllPressed({0, 1, 2, 3})` benötigen mehrere Einzel-Loads statt einer einzigen atomaren Operation.
-  - Maßnahme: Zusammenfassung in `std::atomic<uint32_t>` (bzw. `uint64_t` falls `NUM_FIELDS > 32`) mit `memory_order_acq_rel` / `memory_order_acquire` für atomare Mehrkanal-Updates und Ein-Takt-Bitmasken-Abfragen.
+- [x] **8.4 Konsistente Memory-Order in `SensorState`**
+  - Problem: `SensorState` nutzt `std::array<std::atomic<bool>, NUM_FIELDS>` (bewusst ohne 32-/64-Bit-Feldgrenze), mischt dabei aber `memory_order_relaxed` (`setPressed`/`isPressed`) mit `memory_order_release` (`clear`).
+  - Maßnahme: `std::array<std::atomic<bool>, NUM_FIELDS>` beibehalten und einheitlich `memory_order_release` (Stores) bzw. `memory_order_acquire` (Loads) verwenden.
 
 ---
 

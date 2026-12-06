@@ -12,7 +12,7 @@ void SensorState::setPressed(const uint8_t index, const bool pressed)
         return;
     }
 
-    states[index].store(pressed, std::memory_order_relaxed);
+    states[index].store(pressed, std::memory_order_release);
 }
 
 bool SensorState::isPressed(const uint8_t index) const
@@ -22,7 +22,7 @@ bool SensorState::isPressed(const uint8_t index) const
         return false;
     }
 
-    return states[index].load(std::memory_order_relaxed);
+    return states[index].load(std::memory_order_acquire);
 }
 
 bool SensorState::areAllPressed(const std::initializer_list<uint8_t> indices) const
