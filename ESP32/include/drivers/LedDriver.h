@@ -17,7 +17,7 @@ inline constexpr uint32_t LED_SAFETY_REFRESH_MS = 1000;
  * - Calling `commitFrame()` compares the back-buffer against the front-buffer via `memcmp`
  *   and publishes changes under a sub-microsecond mutex lock.
  * - `show()` transmits only when the frame changed, `force` is `true`, or the 1 Hz safety
- *   refresh elapsed, while updating the bit-banged onboard LED only on `box0` color changes.
+ *   refresh elapsed.
  *
  * Physical layout mapping:
  * Row 0: Fields 0..7
@@ -34,8 +34,6 @@ private:
 
     volatile bool needs_refresh = true;
     uint32_t lastShowMs = 0;
-    uint32_t lastBox0Color = 0;
-    bool box0Initialized = false;
     mutable std::mutex buffer_mutex;
 
     /**

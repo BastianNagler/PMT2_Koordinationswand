@@ -1,7 +1,6 @@
 #include "drivers/LedDriver.h"
 #include <array>
 #include <cstring>
-#include <WS2812Write.h>
 #include "web/WebLog.h"
 
 void LedDriver::init()
@@ -33,18 +32,10 @@ void LedDriver::init()
     FastLED.show();
     lastShowMs = millis();
 
-    if (ONBOARD_LED_MIRRORS_BOX_0)
-    {
-        (void)FastLED.wait(10); // Wait for asynchronous FLEX_IO DMA transfer before ws2812Write disables interrupts
-        ws2812Write(HEARTBEAT_LED_PIN, 0x000000);
-        lastBox0Color = 0x000000;
-        box0Initialized = true;
-    }
-
-    WebLog.printf("[LED] Matrix %ux%u (%u boxes, %u LEDs) | Pins=[%u,%u,%u,%u] EN=%u Brightness=%u MaxPower=5V/60000mA MirrorBox0=%u\n",
+    WebLog.printf("[LED] Matrix %ux%u (%u boxes, %u LEDs) | Pins=[%u,%u,%u,%u] EN=%u Brightness=%u MaxPower=5V/60000mA\n",
                   NUM_ROWS, NUM_COLUMNS, NUM_FIELDS, NUM_LEDS,
                   LED_DRIVER_0_PIN, LED_DRIVER_1_PIN, LED_DRIVER_2_PIN, LED_DRIVER_3_PIN,
-                  LED_DATA_EN_PIN, MAX_BRIGHTNESS, ONBOARD_LED_MIRRORS_BOX_0);
+                  LED_DATA_EN_PIN, MAX_BRIGHTNESS);
 }
 
 bool LedDriver::show(const bool force)
@@ -69,23 +60,6 @@ bool LedDriver::show(const bool force)
         expand(render_buffer);
         FastLED.show();
         lastShowMs = now;
-
-        if (ONBOARD_LED_MIRRORS_BOX_0)
-        {
-            const CRGB box0 = render_buffer[0][0];
-            const uint32_t color_rgb = (static_cast<uint32_t>(box0.r) << 16) |
-                                       (static_cast<uint32_t>(box0.g) << 8) |
-                                       static_cast<uint32_t>(box0.b);
-            if (!box0Initialized || color_rgb != lastBox0Color)
-            {
-                // Wait for asynchronous FLEX_IO DMA transfer to complete before ws2812Write disables interrupts
-                (void)FastLED.wait(10);
-                ws2812Write(HEARTBEAT_LED_PIN, color_rgb);
-                lastBox0Color = color_rgb;
-                box0Initialized = true;
-            }
-        }
-
         return true;
     }
     return false;

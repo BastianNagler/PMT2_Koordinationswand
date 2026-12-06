@@ -59,9 +59,6 @@ inline constexpr uint8_t LED_DATA_EN_PIN = 2;
 /** GPIO pin connected to the onboard WS2812 RGB heartbeat / status LED. */
 inline constexpr uint8_t HEARTBEAT_LED_PIN = 48;
 
-/** When true, the onboard WS2812 LED mirrors Box 0 (field 0) instead of the heartbeat pulse. */
-inline constexpr bool ONBOARD_LED_MIRRORS_BOX_0 = true;
-
 /** When true, automatically starts a single-player match after `AUTO_START_INTERVAL_MS` of wait time. */
 inline constexpr bool AUTO_START_GAME = true;
 
