@@ -42,7 +42,7 @@ inline constexpr uint8_t NUM_IO_PER_EXPANDER = 16;
 // ============================================================================
 
 /** GPIO pin driving LED data line for row 0. */
-inline constexpr uint8_t LED_DRIVER_0_PIN = 42;
+inline constexpr uint8_t LED_DRIVER_0_PIN = 48;
 
 /** GPIO pin driving LED data line for row 1. */
 inline constexpr uint8_t LED_DRIVER_1_PIN = 41;
@@ -57,7 +57,7 @@ inline constexpr uint8_t LED_DRIVER_3_PIN = 39;
 inline constexpr uint8_t LED_DATA_EN_PIN = 2;
 
 /** GPIO pin connected to the onboard WS2812 RGB heartbeat / status LED. */
-inline constexpr uint8_t HEARTBEAT_LED_PIN = 48;
+inline constexpr uint8_t HEARTBEAT_LED_PIN = 42;
 
 /** When true, automatically starts a single-player match after `AUTO_START_INTERVAL_MS` of wait time. */
 inline constexpr bool AUTO_START_GAME = true;

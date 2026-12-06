@@ -7,6 +7,7 @@ var timerInterval;
 var timeLeft = 60;
 
 var selectedHighscore;
+var currentHighscoreIsDefaultTime = true;
 
 window.addEventListener('load', onload);
 window.addEventListener('keydown', function(event) {
@@ -106,27 +107,27 @@ function startGameUI(mode, durationMs) {
     hide(document.getElementById("nameInputSection"));
 
     // Scores zurücksetzen
-    document.getElementById("scoreP1").innerHTML = "0";
-    document.getElementById("scoreP2").innerHTML = "0";
+    document.getElementById("scoreP1").textContent = "0";
+    document.getElementById("scoreP2").textContent = "0";
 
     // Layout je nach Modus anpassen
     if (mode === "single") {
-        document.getElementById("p1Label").innerHTML = "Score";
+        document.getElementById("p1Label").textContent = "Score";
         hide(document.getElementById("p2Section"));
     } else {
-        document.getElementById("p1Label").innerHTML = "Player 1";
+        document.getElementById("p1Label").textContent = "Player 1";
         show(document.getElementById("p2Section"));
     }
 
     // Timer im Browser starten
     timeLeft = durationMs ? Math.round(durationMs / 1000) : 60;
-    document.getElementById("timerValue").innerHTML = timeLeft;
+    document.getElementById("timerValue").textContent = String(timeLeft);
     clearInterval(timerInterval); // Alten Timer sicherheitshalber löschen
     
     timerInterval = setInterval(function() {
         timeLeft--;
         if (timeLeft >= 0) {
-            document.getElementById("timerValue").innerHTML = timeLeft;
+            document.getElementById("timerValue").textContent = String(timeLeft);
         } else {
             clearInterval(timerInterval); // Stoppen, wenn 0 erreicht
         }
@@ -134,16 +135,16 @@ function startGameUI(mode, durationMs) {
 }
 
 function updateScores(p1, p2) {
-    if (p1 !== undefined) document.getElementById("scoreP1").innerHTML = p1;
-    if (p2 !== undefined) document.getElementById("scoreP2").innerHTML = p2;
+    if (p1 !== undefined) document.getElementById("scoreP1").textContent = String(p1);
+    if (p2 !== undefined) document.getElementById("scoreP2").textContent = String(p2);
 }
 
 function endGameUI(myObj) {
     clearInterval(timerInterval); // Timer stoppen, falls er noch lief
     
     // Finalen Score vom ESP32 übernehmen, um Asynchronitäten zu vermeiden
-    if (myObj.finalScoreP1 !== undefined) document.getElementById("scoreP1").innerHTML = myObj.finalScoreP1;
-    if (myObj.finalScoreP2 !== undefined) document.getElementById("scoreP2").innerHTML = myObj.finalScoreP2;
+    if (myObj.finalScoreP1 !== undefined) document.getElementById("scoreP1").textContent = String(myObj.finalScoreP1);
+    if (myObj.finalScoreP2 !== undefined) document.getElementById("scoreP2").textContent = String(myObj.finalScoreP2);
 
     // Ansicht wechseln
     hide(document.getElementById("gamescreen"));
@@ -159,83 +160,99 @@ function endGameUI(myObj) {
 }
 
 function updateFinalScoreDisplay() {
-    var p1Score = parseInt(document.getElementById("scoreP1").innerText) || 0;
-    var p2Score = parseInt(document.getElementById("scoreP2").innerText) || 0;
+    var p1Score = parseInt(document.getElementById("scoreP1").textContent, 10) || 0;
+    var p2Score = parseInt(document.getElementById("scoreP2").textContent, 10) || 0;
     var p2Visible = document.getElementById("p2Section").style.display !== "none";
-    
-    var text = "";
+    var display = document.getElementById("finalScoreDisplay");
+    if (!display) return;
+
+    display.textContent = "";
     if (!p2Visible) {
-        text = `Singleplayer: ${p1Score} Punkte`;
+        display.textContent = `Singleplayer: ${p1Score} Punkte`;
     } else {
-        text = `Multiplayer<br>
-                - <br>
-                P1: ${p1Score} | P2: ${p2Score}<br>`;
-        if (p1Score > p2Score) text += "<strong>(Player 1 gewinnt!)</strong>";
-        else if (p2Score > p1Score) text += "<strong>(Player 2 gewinnt!)</strong>";
-        else text += "<strong>(Unentschieden!)</strong>";
+        display.appendChild(document.createTextNode("Multiplayer"));
+        display.appendChild(document.createElement("br"));
+        display.appendChild(document.createTextNode("-"));
+        display.appendChild(document.createElement("br"));
+        display.appendChild(document.createTextNode(`P1: ${p1Score} | P2: ${p2Score}`));
+        display.appendChild(document.createElement("br"));
+
+        var winnerEl = document.createElement("strong");
+        if (p1Score > p2Score) winnerEl.textContent = "(Player 1 gewinnt!)";
+        else if (p2Score > p1Score) winnerEl.textContent = "(Player 2 gewinnt!)";
+        else winnerEl.textContent = "(Unentschieden!)";
+        display.appendChild(winnerEl);
     }
-    
-    document.getElementById("finalScoreDisplay").innerHTML = text;
 }
 
 function renderHighscores(highscores, isDefaultTime) {
     var listContainer = document.getElementById("highscoreDisplay");
     if (!listContainer) return;
 
+    currentHighscoreIsDefaultTime = (isDefaultTime !== undefined) ? Boolean(isDefaultTime) : true;
+
     var titleElement = document.querySelector(".highscores h2");
     if (titleElement) {
-        if (isDefaultTime || isDefaultTime === undefined) {
-            titleElement.innerText = "Highscores (60s)";
-        } else {
-            titleElement.innerText = "Highscores (Custom Zeit)";
-        }
+        titleElement.textContent = currentHighscoreIsDefaultTime
+            ? "Highscores (60s)"
+            : "Highscores (Custom Zeit)";
     }
 
-    listContainer.innerHTML = "";
+    listContainer.textContent = "";
+    var pendingEditIndex = -1;
 
     highscores.forEach(function (player, index) {
         var listItem = document.createElement("div");
         listItem.className = "highscore-item";
-        listItem.onclick = function(){showEditForm(index, player.playerName);};
-        
-        listItem.innerHTML = `${index + 1} — ${player.playerName}: ${player.counterValue} pts`;
-        
-        listContainer.appendChild(listItem);
+        listItem.textContent = `${index + 1} — ${player.playerName}: ${player.counterValue} pts`;
 
-        if(player.playerName == "Insert Name"){
-            showEditForm(index, player.playerName);
+        if (player.playerName === "Insert Name") {
+            listItem.style.cursor = "pointer";
+            listItem.onclick = function() { showEditForm(index); };
+            if (pendingEditIndex === -1) {
+                pendingEditIndex = index;
+            }
         }
+
+        listContainer.appendChild(listItem);
     });
 
+    if (pendingEditIndex !== -1) {
+        showEditForm(pendingEditIndex);
+    } else {
+        hide(document.getElementById("nameInputSection"));
+    }
 }
 
-function showEditForm(index, oldName){
+function showEditForm(index) {
     selectedHighscore = index;
 
     var items = document.getElementsByClassName("highscore-item");
     for (var i = 0; i < items.length; i++) {
         items[i].classList.remove("selected");
     }
-    
+
     if (items[index]) {
         items[index].classList.add("selected");
     }
 
-    document.getElementById("playerNameInput").value = oldName;
+    var input = document.getElementById("playerNameInput");
+    input.value = "";
     show(document.getElementById("nameInputSection"));
-    document.getElementById("playerNameInput").focus();
+    input.focus();
 }
 
 // Namensformular an ESP32 senden
 function handlePlayerNameForm(event) {
     event.preventDefault(); // Verhindert das Neuladen der Seite
-    var nameInput = document.getElementById("playerNameInput").value;
+    var nameInput = document.getElementById("playerNameInput").value.trim();
 
     if (nameInput && websocket && websocket.readyState === WebSocket.OPEN) {
         const data = {
             action: "set name",
             index: selectedHighscore,
-            playerName: nameInput
+            playerName: nameInput,
+            isDefaultTime: currentHighscoreIsDefaultTime
         };
         websocket.send(JSON.stringify(data));
         

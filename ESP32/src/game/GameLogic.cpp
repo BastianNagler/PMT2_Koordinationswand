@@ -350,9 +350,9 @@ std::array<HighscoreEntry, NUM_HIGHSCORES> GameLogic::getHighscoresCopy(const bo
     return highscoreManager.getHighscoresCopy(isDefaultTime);
 }
 
-void GameLogic::updateHighscoreName(const int index, const char *const newName, const bool isDefaultTime)
+bool GameLogic::updateHighscoreName(const int index, const char *const newName, const bool isDefaultTime)
 {
-    highscoreManager.updateHighscoreName(index, newName, isDefaultTime);
+    return highscoreManager.updateHighscoreName(index, newName, isDefaultTime);
 }
 
 void GameLogic::applyNewDuration(const uint32_t newDuration)

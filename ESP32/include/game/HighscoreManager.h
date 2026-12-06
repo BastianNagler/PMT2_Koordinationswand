@@ -55,13 +55,15 @@ public:
     void checkAndAdd(const uint16_t newScore, const bool isDefaultTime);
 
     /**
-     * Updates player name for a specific ranking entry in the highscore table.
+     * Updates player name for an unclaimed ranking entry in the highscore table.
      *
      * @param[in] index Zero-based ranking index (0..9).
      * @param[in] newName Null-terminated player name string.
      * @param[in] isDefaultTime `true` for 60s table, `false` for dynamic table.
+     *
+     * @return `true` if the entry was updated, `false` if rejected.
      */
-    void updateHighscoreName(const int index, const char *const newName, const bool isDefaultTime);
+    bool updateHighscoreName(const int index, const char *const newName, const bool isDefaultTime);
 
     /**
      * Returns a thread-safe copy of the requested highscore table.

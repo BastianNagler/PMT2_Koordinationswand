@@ -182,7 +182,7 @@ Ziel: Absturzsichere parallele WebSocket-Nutzung, Schutz vor HTML-Injection im �
 - [x] **9.1 Vollständige Thread-Synchronisierung aller `AsyncWebSocket`-Operationen**
   - Problem: Während `broadcastWs()` und `pingAll()` durch `wsBroadcastMutex` geschützt sind, greifen `onEvent()` (`AsyncTCP`-Task), `cleanupWebInterface()` (`webTask`) und `WebLog::flushPendingLogs()` (`webTask`) weiterhin ohne gemeinsamen Lock gleichzeitig auf `ws.getClients()`, `client.text()`, `client.close()` und `ws.cleanupClients()` zu. In `ESPAsyncWebServer` ist die interne Client-LinkedList nicht thread-safe und kann bei gleichzeitigem Connect/Disconnect und Broadcast mit `LoadProhibited` abstürzen.
   - Maßnahme: Eingehende WebSocket-Kommandos aus `onEvent()` über eine kleine statische Queue/Flags an `webTask` übergeben bzw. sämtliche Zugriffe auf `ws` und `AsyncWebSocketClient` konsequent unter einem einheitlichen Lock kapseln (ohne Lock-Order-Inversion mit `clientMetaMutex`).
-- [ ] **9.2 XSS-Schutz bei Spielernamen, Eingabekomfort & eindeutige Tabellen-Zuordnung**
+- [x] **9.2 XSS-Schutz bei Spielernamen, Eingabekomfort & eindeutige Tabellen-Zuordnung**
   - Problem:
     1. `script.js` rendert `player.playerName` unescaped via `innerHTML` — jeder Teilnehmer im offenen `"C-Wall"`-WLAN kann HTML/JS-Payloads in die Highscore-Liste injizieren.
     2. Beim Eintrag eines neuen Highscores wird `"Insert Name"` als Text in das `<input>`-Feld kopiert (Spieler müssen erst 11 Zeichen löschen; zudem Tippfehler `.innerHtml` in `script.js`), und jeder Client kann jederzeit beliebige fremde Plätze überschreiben.

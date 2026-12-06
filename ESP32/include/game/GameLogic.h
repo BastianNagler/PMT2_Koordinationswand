@@ -173,13 +173,15 @@ public:
     std::array<HighscoreEntry, NUM_HIGHSCORES> getHighscoresCopy(const bool isDefaultTime) const;
 
     /**
-     * Updates player name for a highscore entry.
+     * Updates player name for an unclaimed highscore entry.
      *
      * @param[in] index Table ranking slot index (0..9).
      * @param[in] newName Null-terminated player name string.
      * @param[in] isDefaultTime Target table identifier.
+     *
+     * @return `true` if the entry was updated, `false` if rejected.
      */
-    void updateHighscoreName(const int index, const char *const newName, const bool isDefaultTime);
+    bool updateHighscoreName(const int index, const char *const newName, const bool isDefaultTime);
 
     /**
      * Validates and applies a new game duration setting.

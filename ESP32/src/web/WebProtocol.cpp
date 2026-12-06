@@ -119,11 +119,20 @@ WebCommandResult WebProtocol::handleCommand(const uint8_t *const data, const siz
 
     if (strcmp(action, "set name") == 0)
     {
-        const char *const newName = doc["playerName"];
-        const int index = doc["index"];
-        const bool isDefaultTime = (game.getGameDurationMs() == DEFAULT_MATCH_DURATION_MS);
-        game.updateHighscoreName(index, newName, isDefaultTime);
-        result.broadcastMessage = buildGameOverJson(game);
+        if (!doc["index"].is<int>() || !doc["playerName"].is<const char *>())
+        {
+            webLog.print("[WARNING] Rejected 'set name': missing or invalid fields\n");
+            return result;
+        }
+        const int index = doc["index"].as<int>();
+        const char *const newName = doc["playerName"].as<const char *>();
+        const bool isDefaultTime = doc["isDefaultTime"].is<bool>()
+                                       ? doc["isDefaultTime"].as<bool>()
+                                       : (game.getGameDurationMs() == DEFAULT_MATCH_DURATION_MS);
+        if (game.updateHighscoreName(index, newName, isDefaultTime))
+        {
+            result.broadcastMessage = buildGameOverJson(game);
+        }
     }
     else if (strcmp(action, "get_logs") == 0)
     {
