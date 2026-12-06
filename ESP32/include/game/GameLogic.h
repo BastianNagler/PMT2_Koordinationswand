@@ -59,6 +59,7 @@ private:
 
     GameState gameState = IDLE;
     GameMode currentMode = SINGLE_PLAYER;
+    bool hasPlayedGame = false;
 
     static constexpr uint8_t INVALID_TARGET = NUM_FIELDS;
 
@@ -124,6 +125,13 @@ public:
      * @return `SINGLE_PLAYER` or `MULTI_PLAYER`.
      */
     GameMode getGameMode() const;
+
+    /**
+     * Queries whether at least one match has completed since boot.
+     *
+     * @return `true` if a match has finished, `false` otherwise.
+     */
+    bool getHasPlayedGame() const;
 
     /**
      * Retrieves current score for Player 1.

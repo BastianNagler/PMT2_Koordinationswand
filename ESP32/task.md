@@ -188,7 +188,7 @@ Ziel: Absturzsichere parallele WebSocket-Nutzung, Schutz vor HTML-Injection im �
     2. Beim Eintrag eines neuen Highscores wird `"Insert Name"` als Text in das `<input>`-Feld kopiert (Spieler müssen erst 11 Zeichen löschen; zudem Tippfehler `.innerHtml` in `script.js`), und jeder Client kann jederzeit beliebige fremde Plätze überschreiben.
     3. `set name` in `WebInterface.cpp` prüft `gameInstance.getGameDurationMs() == 60000` zum Sendezeitpunkt statt der Dauer des tatsächlich gespielten Matches — wird zwischenzeitlich die Zeit geändert, landet der Name in der falschen Tabelle.
   - Maßnahme: Rendering in `script.js` strikt über `textContent` umsetzen, Namen serverseitig bereinigen, `"Insert Name"` im Formular automatisch leeren, `isDefaultTime` im `set name`-Request vom beendeten Spiel übernehmen und optional das Überschreiben bereits vergebener Namen absichern.
-- [ ] **9.3 Korrekte „Letztes Spiel“-Anzeige nach Reconnect, Drift-freier Timer & DOM-Cap in `logs.html`**
+- [x] **9.3 Korrekte „Letztes Spiel“-Anzeige nach Reconnect, Drift-freier Timer & DOM-Cap in `logs.html`**
   - Problem:
     1. `buildGameOverJson()` überträgt weder `mode` (`single`/`multi`) noch ein `hasPlayedGame`-Flag. Dadurch zeigt ein neu verbundener Browser direkt nach ESP-Boot fälschlich `"Singleplayer: 0 Punkte"` statt `"Noch kein Spiel gespielt"` und nach einem Multiplayer-Spiel nach Seiten-Reload fälschlich `"Singleplayer: X Punkte"`.
     2. Der Browser-Timer in `script.js` zählt per `setInterval(..., 1000)` herunter und driftet auf Smartphones bei kurzem Display-Dimmen oder Tab-Wechsel hinter die echte ESP32-Zeit zurück.

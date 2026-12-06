@@ -3,13 +3,18 @@ var gateway = `ws://${window.location.hostname}/ws`;
 var websocket;
 var reconnectTimer = null;
 
-var timerInterval;
-var timeLeft = 60;
+var timerInterval = null;
+var timerEndTimeMs = 0;
 
 var selectedHighscore;
 var currentHighscoreIsDefaultTime = true;
 
 window.addEventListener('load', onload);
+document.addEventListener('visibilitychange', function() {
+    if (!document.hidden && timerInterval) {
+        updateTimerDisplay();
+    }
+});
 window.addEventListener('keydown', function(event) {
     if (event.key === 'Escape') {
         closeSettingsModal();
@@ -100,6 +105,15 @@ function onMessage(event) {
    UI UPDATE FUNKTIONEN
 ======================================== */
 
+function updateTimerDisplay() {
+    var remainingSec = Math.max(0, Math.ceil((timerEndTimeMs - Date.now()) / 1000));
+    document.getElementById("timerValue").textContent = String(remainingSec);
+    if (remainingSec <= 0 && timerInterval) {
+        clearInterval(timerInterval);
+        timerInterval = null;
+    }
+}
+
 function startGameUI(mode, durationMs) {
     // Ansicht wechseln
     hide(document.getElementById("endofgamescreen"));
@@ -119,19 +133,15 @@ function startGameUI(mode, durationMs) {
         show(document.getElementById("p2Section"));
     }
 
-    // Timer im Browser starten
-    timeLeft = durationMs ? Math.round(durationMs / 1000) : 60;
-    document.getElementById("timerValue").textContent = String(timeLeft);
-    clearInterval(timerInterval); // Alten Timer sicherheitshalber löschen
-    
-    timerInterval = setInterval(function() {
-        timeLeft--;
-        if (timeLeft >= 0) {
-            document.getElementById("timerValue").textContent = String(timeLeft);
-        } else {
-            clearInterval(timerInterval); // Stoppen, wenn 0 erreicht
-        }
-    }, 1000);
+    // Wanduhrbasierten Timer starten (verhindert Drift im Hintergrund-Tab)
+    var totalMs = (typeof durationMs === "number" && durationMs > 0) ? durationMs : 60000;
+    timerEndTimeMs = Date.now() + totalMs;
+    if (timerInterval) {
+        clearInterval(timerInterval);
+        timerInterval = null;
+    }
+    updateTimerDisplay();
+    timerInterval = setInterval(updateTimerDisplay, 250);
 }
 
 function updateScores(p1, p2) {
@@ -140,7 +150,10 @@ function updateScores(p1, p2) {
 }
 
 function endGameUI(myObj) {
-    clearInterval(timerInterval); // Timer stoppen, falls er noch lief
+    if (timerInterval) {
+        clearInterval(timerInterval);
+        timerInterval = null;
+    }
     
     // Finalen Score vom ESP32 übernehmen, um Asynchronitäten zu vermeiden
     if (myObj.finalScoreP1 !== undefined) document.getElementById("scoreP1").textContent = String(myObj.finalScoreP1);
@@ -151,7 +164,7 @@ function endGameUI(myObj) {
     show(document.getElementById("endofgamescreen"));
 
     // Info für "Letztes Spiel" aktualisieren
-    updateFinalScoreDisplay();
+    updateFinalScoreDisplay(myObj);
 
     // Highscores rendern
     if (myObj.highscoreList && Array.isArray(myObj.highscoreList)) {
@@ -159,15 +172,27 @@ function endGameUI(myObj) {
     }
 }
 
-function updateFinalScoreDisplay() {
-    var p1Score = parseInt(document.getElementById("scoreP1").textContent, 10) || 0;
-    var p2Score = parseInt(document.getElementById("scoreP2").textContent, 10) || 0;
-    var p2Visible = document.getElementById("p2Section").style.display !== "none";
+function updateFinalScoreDisplay(myObj) {
     var display = document.getElementById("finalScoreDisplay");
     if (!display) return;
 
+    if (myObj && myObj.hasPlayedGame === false) {
+        display.textContent = "Noch kein Spiel gespielt";
+        return;
+    }
+
+    var p1Score = (myObj && myObj.finalScoreP1 !== undefined)
+        ? myObj.finalScoreP1
+        : (parseInt(document.getElementById("scoreP1").textContent, 10) || 0);
+    var p2Score = (myObj && myObj.finalScoreP2 !== undefined)
+        ? myObj.finalScoreP2
+        : (parseInt(document.getElementById("scoreP2").textContent, 10) || 0);
+    var isMulti = (myObj && myObj.mode)
+        ? (myObj.mode === "multi")
+        : (document.getElementById("p2Section").style.display !== "none");
+
     display.textContent = "";
-    if (!p2Visible) {
+    if (!isMulti) {
         display.textContent = `Singleplayer: ${p1Score} Punkte`;
     } else {
         display.appendChild(document.createTextNode("Multiplayer"));

@@ -1,5 +1,6 @@
 var gateway = `ws://${window.location.hostname}/ws`;
 var websocket;
+var MAX_LOG_DOM_ENTRIES = 500;
 
 window.addEventListener('load', onload);
 
@@ -59,6 +60,10 @@ function addLogLine(message) {
     el.className = 'log-entry';
     el.textContent = message;
     container.appendChild(el);
+
+    while (container.childElementCount > MAX_LOG_DOM_ENTRIES) {
+        container.removeChild(container.firstElementChild);
+    }
 
     var autoScroll = document.getElementById('auto-scroll');
     if (autoScroll && autoScroll.checked) {

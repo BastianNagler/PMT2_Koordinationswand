@@ -12,6 +12,7 @@ void GameLogic::init()
     highscoreManager.load();
     activeMatchDurationMs = settingsManager.getCopy().gameDurationMs;
     pendingDurationMs = 0;
+    hasPlayedGame = false;
     cooldownStartTime = millis();
 }
 
@@ -258,6 +259,7 @@ void GameLogic::handleGameOverState(const uint32_t currentTime)
                       static_cast<unsigned int>(scoreP1), static_cast<unsigned int>(scoreP2));
     }
 
+    hasPlayedGame = true;
     cooldownStartTime = currentTime;
     gameState = COOLDOWN;
 }
@@ -310,6 +312,12 @@ GameMode GameLogic::getGameMode() const
 {
     std::lock_guard<std::mutex> lock(stateMutex);
     return currentMode;
+}
+
+bool GameLogic::getHasPlayedGame() const
+{
+    std::lock_guard<std::mutex> lock(stateMutex);
+    return hasPlayedGame;
 }
 
 uint16_t GameLogic::getScoreP1() const

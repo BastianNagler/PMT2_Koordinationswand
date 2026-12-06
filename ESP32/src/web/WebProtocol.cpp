@@ -62,6 +62,8 @@ String WebProtocol::buildGameOverJson(const GameLogic &game)
     const bool isDefaultTime = (game.getGameDurationMs() == DEFAULT_MATCH_DURATION_MS);
     JsonDocument doc;
     doc["action"] = "end of game";
+    doc["mode"] = (game.getGameMode() == SINGLE_PLAYER) ? "single" : "multi";
+    doc["hasPlayedGame"] = game.getHasPlayedGame();
     doc["finalScoreP1"] = game.getScoreP1();
     doc["finalScoreP2"] = game.getScoreP2();
     doc["isDefaultTime"] = isDefaultTime;
