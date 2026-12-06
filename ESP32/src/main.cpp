@@ -241,7 +241,7 @@ static void webTask(void* pvParameters) {
 #if CWALL_ENABLE_TWDT
         esp_task_wdt_reset();
 #endif
-        vTaskDelay(pdMS_TO_TICKS(100));
+        vTaskDelay(pdMS_TO_TICKS(50));
     }
 }
 

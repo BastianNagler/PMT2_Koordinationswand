@@ -3,6 +3,7 @@
 #include <WiFi.h>
 #include <ESPmDNS.h>
 #include <LittleFS.h>
+#include <cstring>
 
 #include "web/WebProtocol.h"
 
@@ -63,13 +64,14 @@ WebInterface::ClientMeta *WebInterface::getClientMetaUnsafe(const uint32_t clien
 
 void WebInterface::registerClient(const uint32_t clientId)
 {
-    std::lock_guard<std::mutex> lock(clientMetaMutex);
+    std::lock_guard<std::recursive_mutex> lock(wsMutex);
     for (auto &entry : activeClients)
     {
         if (entry.id == clientId)
         {
             entry.lastSeenMs = millis();
             entry.isLogSubscriber = false;
+            entry.needsInitialState = true;
             return;
         }
     }
@@ -80,6 +82,7 @@ void WebInterface::registerClient(const uint32_t clientId)
             entry.id = clientId;
             entry.lastSeenMs = millis();
             entry.isLogSubscriber = false;
+            entry.needsInitialState = true;
             return;
         }
     }
@@ -87,7 +90,7 @@ void WebInterface::registerClient(const uint32_t clientId)
 
 void WebInterface::unregisterClient(const uint32_t clientId)
 {
-    std::lock_guard<std::mutex> lock(clientMetaMutex);
+    std::lock_guard<std::recursive_mutex> lock(wsMutex);
     for (auto &entry : activeClients)
     {
         if (entry.id == clientId)
@@ -95,6 +98,7 @@ void WebInterface::unregisterClient(const uint32_t clientId)
             entry.id = 0;
             entry.lastSeenMs = 0;
             entry.isLogSubscriber = false;
+            entry.needsInitialState = false;
             return;
         }
     }
@@ -102,7 +106,7 @@ void WebInterface::unregisterClient(const uint32_t clientId)
 
 void WebInterface::markActivity(const uint32_t clientId)
 {
-    std::lock_guard<std::mutex> lock(clientMetaMutex);
+    std::lock_guard<std::recursive_mutex> lock(wsMutex);
     ClientMeta *const meta = getClientMetaUnsafe(clientId);
     if (meta != nullptr)
     {
@@ -112,7 +116,7 @@ void WebInterface::markActivity(const uint32_t clientId)
 
 void WebInterface::setLogSubscription(const uint32_t clientId, const bool subscribed)
 {
-    std::lock_guard<std::mutex> lock(clientMetaMutex);
+    std::lock_guard<std::recursive_mutex> lock(wsMutex);
     ClientMeta *const meta = getClientMetaUnsafe(clientId);
     if (meta != nullptr)
     {
@@ -122,7 +126,7 @@ void WebInterface::setLogSubscription(const uint32_t clientId, const bool subscr
 
 bool WebInterface::isLogSubscriber(const uint32_t clientId) const
 {
-    std::lock_guard<std::mutex> lock(clientMetaMutex);
+    std::lock_guard<std::recursive_mutex> lock(wsMutex);
     for (const auto &entry : activeClients)
     {
         if (entry.id == clientId && entry.isLogSubscriber)
@@ -135,7 +139,7 @@ bool WebInterface::isLogSubscriber(const uint32_t clientId) const
 
 uint32_t WebInterface::getClientLastSeen(const uint32_t clientId) const
 {
-    std::lock_guard<std::mutex> lock(clientMetaMutex);
+    std::lock_guard<std::recursive_mutex> lock(wsMutex);
     for (const auto &entry : activeClients)
     {
         if (entry.id == clientId)
@@ -146,6 +150,44 @@ uint32_t WebInterface::getClientLastSeen(const uint32_t clientId) const
     return 0;
 }
 
+bool WebInterface::enqueueCommand(const uint32_t clientId, const uint8_t *const data, const size_t len)
+{
+    if (data == nullptr || len == 0 || len >= WS_CMD_MAX_PAYLOAD)
+    {
+        return false;
+    }
+
+    std::lock_guard<std::mutex> lock(cmdQueueMutex);
+    if (cmdCount >= WS_CMD_QUEUE_SIZE)
+    {
+        return false;
+    }
+
+    QueuedWsCommand &slot = cmdQueue[cmdTail];
+    slot.clientId = clientId;
+    slot.len = len;
+    memcpy(slot.payload.data(), data, len);
+    slot.payload[len] = '\0';
+
+    cmdTail = (cmdTail + 1) % WS_CMD_QUEUE_SIZE;
+    ++cmdCount;
+    return true;
+}
+
+bool WebInterface::dequeueCommand(QueuedWsCommand &outCmd)
+{
+    std::lock_guard<std::mutex> lock(cmdQueueMutex);
+    if (cmdCount == 0)
+    {
+        return false;
+    }
+
+    outCmd = cmdQueue[cmdHead];
+    cmdHead = (cmdHead + 1) % WS_CMD_QUEUE_SIZE;
+    --cmdCount;
+    return true;
+}
+
 bool WebInterface::isLogSubscriberAdapter(const uint32_t clientId, const void *const context)
 {
     return static_cast<const WebInterface *>(context)->isLogSubscriber(clientId);
@@ -153,18 +195,21 @@ bool WebInterface::isLogSubscriberAdapter(const uint32_t clientId, const void *c
 
 void WebInterface::broadcastWs(const String &message)
 {
+    std::lock_guard<std::recursive_mutex> lock(wsMutex);
     if (ws.count() == 0)
     {
         return;
     }
-    std::lock_guard<std::mutex> lock(wsBroadcastMutex);
     ws.textAll(message);
 }
 
-void WebInterface::sendStateToClient(AsyncWebSocketClient *const client)
+void WebInterface::sendStateToClient(const uint32_t clientId)
 {
     const GameState state = game.getGameState();
     const uint32_t duration = game.getGameDurationMs();
+
+    String primaryMsg;
+    String secondaryMsg;
 
     if (state == PLAYING || state == START_ANIM)
     {
@@ -175,20 +220,84 @@ void WebInterface::sendStateToClient(AsyncWebSocketClient *const client)
         }
         const uint32_t remaining = (duration > elapsed) ? (duration - elapsed) : 0;
 
-        client->text(WebProtocol::buildGameStartJson(game.getGameMode(), remaining));
-        client->text(WebProtocol::buildScoreJson(game.getScoreP1(), game.getScoreP2()));
+        primaryMsg = WebProtocol::buildGameStartJson(game.getGameMode(), remaining);
+        secondaryMsg = WebProtocol::buildScoreJson(game.getScoreP1(), game.getScoreP2());
     }
     else
     {
-        client->text(WebProtocol::buildGameOverJson(game));
+        primaryMsg = WebProtocol::buildGameOverJson(game);
+    }
+
+    std::lock_guard<std::recursive_mutex> lock(wsMutex);
+    AsyncWebSocketClient *const client = ws.client(clientId);
+    if (client != nullptr)
+    {
+        client->text(primaryMsg);
+        if (!secondaryMsg.isEmpty())
+        {
+            client->text(secondaryMsg);
+        }
+    }
+}
+
+void WebInterface::sendPendingInitialStates()
+{
+    std::array<uint32_t, MAX_WS_CLIENTS> pendingIds{};
+    size_t pendingCount = 0;
+
+    {
+        std::lock_guard<std::recursive_mutex> lock(wsMutex);
+        for (auto &entry : activeClients)
+        {
+            if (entry.id != 0 && entry.needsInitialState)
+            {
+                entry.needsInitialState = false;
+                pendingIds[pendingCount++] = entry.id;
+            }
+        }
+    }
+
+    for (size_t i = 0; i < pendingCount; ++i)
+    {
+        sendStateToClient(pendingIds[i]);
+    }
+}
+
+void WebInterface::processPendingCommands()
+{
+    QueuedWsCommand cmd{};
+    while (dequeueCommand(cmd))
+    {
+        const WebCommandResult result = WebProtocol::handleCommand(
+            reinterpret_cast<const uint8_t *>(cmd.payload.data()), cmd.len, game, webLog);
+
+        std::lock_guard<std::recursive_mutex> lock(wsMutex);
+        if (result.subscribeLogs)
+        {
+            setLogSubscription(cmd.clientId, true);
+        }
+        if (!result.directReply.isEmpty())
+        {
+            AsyncWebSocketClient *const client = ws.client(cmd.clientId);
+            if (client != nullptr)
+            {
+                client->text(result.directReply);
+            }
+        }
+        if (!result.broadcastMessage.isEmpty() && ws.count() > 0)
+        {
+            ws.textAll(result.broadcastMessage);
+        }
     }
 }
 
 void WebInterface::handleWsEvent(AsyncWebSocketClient *const client, const AwsEventType type,
                                  void *const arg, uint8_t *const data, const size_t len)
 {
+    // shortcut: ESPAsyncWebServer 3.6.0 appends to _clients before invoking onEvent; upgrade upstream if concurrent connect vs cleanup races appear
     if (type == WS_EVT_CONNECT)
     {
+        std::lock_guard<std::recursive_mutex> lock(wsMutex);
         const uint32_t freeHeap = ESP.getFreeHeap();
         if (freeHeap < MIN_SAFE_HEAP_BYTES)
         {
@@ -197,41 +306,34 @@ void WebInterface::handleWsEvent(AsyncWebSocketClient *const client, const AwsEv
             return;
         }
 
-        if (ws.count() > MAX_WS_CLIENTS)
+        size_t activeCount = 0;
+        uint32_t staleClientId = 0;
+        const uint32_t now = millis();
+        for (const auto &entry : activeClients)
         {
-            AsyncWebSocketClient *evictCandidate = nullptr;
-            const uint32_t now = millis();
-
-            for (AsyncWebSocketClient &c : ws.getClients())
+            if (entry.id != 0)
             {
-                if (c.id() != client->id() && c.status() == WS_CONNECTED)
+                ++activeCount;
+                if (staleClientId == 0 && entry.lastSeenMs > 0 && (now - entry.lastSeenMs > 35000))
                 {
-                    if (c.queueLen() > (MAX_CLIENT_QUEUE_LEN / 2))
-                    {
-                        evictCandidate = &c;
-                        break;
-                    }
-                    const uint32_t lastSeen = getClientLastSeen(c.id());
-                    if (lastSeen > 0 && (now - lastSeen > 35000))
-                    {
-                        evictCandidate = &c;
-                        break;
-                    }
+                    staleClientId = entry.id;
                 }
             }
+        }
 
-            if (evictCandidate != nullptr)
+        if (activeCount >= MAX_WS_CLIENTS)
+        {
+            if (staleClientId != 0)
             {
                 webLog.printf("[WEBSOCKET] Evicting stale client %u for incoming client %u\n",
-                              evictCandidate->id(), client->id());
-                evictCandidate->close(1000, "Evicted for active user");
-                unregisterClient(evictCandidate->id());
-                ws.cleanupClients();
+                              staleClientId, client->id());
+                ws.close(staleClientId, 1000, "Evicted for active user");
+                unregisterClient(staleClientId);
             }
             else
             {
                 webLog.printf("[WEBSOCKET] Rejected client %u: Capacity reached (%u clients)\n",
-                              client->id(), ws.count());
+                              client->id(), static_cast<unsigned int>(activeCount));
                 client->close(1013, "Maximum clients connected");
                 return;
             }
@@ -240,18 +342,18 @@ void WebInterface::handleWsEvent(AsyncWebSocketClient *const client, const AwsEv
         client->setCloseClientOnQueueFull(false);
         registerClient(client->id());
 
-        webLog.printf("[WEBSOCKET] Client connected (ID: %u, IP: %s, Total: %u)\n",
-                      client->id(), client->remoteIP().toString().c_str(), ws.count());
-        sendStateToClient(client);
+        webLog.printf("[WEBSOCKET] Client connected (ID: %u, IP: %s)\n",
+                      client->id(), client->remoteIP().toString().c_str());
     }
     else if (type == WS_EVT_DISCONNECT)
     {
+        std::lock_guard<std::recursive_mutex> lock(wsMutex);
         webLog.printf("[WEBSOCKET] Client disconnected (ID: %u)\n", client->id());
         unregisterClient(client->id());
-        ws.cleanupClients();
     }
     else if (type == WS_EVT_ERROR)
     {
+        std::lock_guard<std::recursive_mutex> lock(wsMutex);
         webLog.printf("[WEBSOCKET] Client error (ID: %u)\n", client->id());
         unregisterClient(client->id());
     }
@@ -265,18 +367,10 @@ void WebInterface::handleWsEvent(AsyncWebSocketClient *const client, const AwsEv
         const AwsFrameInfo *const info = static_cast<AwsFrameInfo *>(arg);
         if (info->final && info->index == 0 && info->len == len && info->opcode == WS_TEXT)
         {
-            const WebCommandResult result = WebProtocol::handleCommand(data, len, game, webLog);
-            if (result.subscribeLogs)
+            if (!enqueueCommand(client->id(), data, len))
             {
-                setLogSubscription(client->id(), true);
-            }
-            if (!result.directReply.isEmpty())
-            {
-                client->text(result.directReply);
-            }
-            if (!result.broadcastMessage.isEmpty())
-            {
-                broadcastWs(result.broadcastMessage);
+                webLog.printf("[WEBSOCKET] Dropped command from client %u (len=%u)\n",
+                              client->id(), static_cast<unsigned int>(len));
             }
         }
     }
@@ -410,7 +504,7 @@ void WebInterface::init()
 
 void WebInterface::cleanupClientsAndLogs()
 {
-    // shortcut: drains up to 4 DNS queries per 100 ms tick, move to faster loop if captive portal resolution lags
+    // shortcut: drains up to 4 DNS queries per 50 ms tick, move to faster loop if captive portal resolution lags
     for (size_t i = 0; i < 4; ++i)
     {
         dnsServer.processNextRequest();
@@ -419,12 +513,13 @@ void WebInterface::cleanupClientsAndLogs()
     const uint32_t now = millis();
     const uint32_t freeHeap = ESP.getFreeHeap();
 
+    std::lock_guard<std::recursive_mutex> lock(wsMutex);
+
     if (now - lastPingMs >= PING_INTERVAL_MS)
     {
         lastPingMs = now;
         if (ws.count() > 0)
         {
-            std::lock_guard<std::mutex> lock(wsBroadcastMutex);
             ws.pingAll(PING_PAYLOAD, sizeof(PING_PAYLOAD) - 1);
         }
     }
@@ -472,13 +567,15 @@ void WebInterface::cleanupClientsAndLogs()
 
 void WebInterface::update()
 {
+    processPendingCommands();
+    sendPendingInitialStates();
+    cleanupClientsAndLogs();
+    game.flushPersistence();
+
     const GameState currentState = game.getGameState();
     const GameMode currentMode = game.getGameMode();
     const uint16_t scoreP1 = game.getScoreP1();
     const uint16_t scoreP2 = game.getScoreP2();
-
-    cleanupClientsAndLogs();
-    game.flushPersistence();
 
     if (currentState != lastGameState)
     {

@@ -18,11 +18,22 @@
 class WebInterface
 {
 private:
+    static constexpr size_t WS_CMD_QUEUE_SIZE = 8;
+    static constexpr size_t WS_CMD_MAX_PAYLOAD = 384;
+
     struct ClientMeta
     {
         uint32_t id = 0;
         uint32_t lastSeenMs = 0;
         bool isLogSubscriber = false;
+        bool needsInitialState = false;
+    };
+
+    struct QueuedWsCommand
+    {
+        uint32_t clientId = 0;
+        size_t len = 0;
+        std::array<char, WS_CMD_MAX_PAYLOAD> payload{};
     };
 
     GameLogic &game;
@@ -32,9 +43,15 @@ private:
     AsyncWebSocket ws;
     DNSServer dnsServer;
 
-    std::mutex wsBroadcastMutex;
+    // Recursive so synchronous WS_EVT_DISCONNECT callbacks inside ws.cleanupClients() do not deadlock
+    mutable std::recursive_mutex wsMutex;
     std::array<ClientMeta, MAX_WS_CLIENTS> activeClients{};
-    mutable std::mutex clientMetaMutex;
+
+    std::array<QueuedWsCommand, WS_CMD_QUEUE_SIZE> cmdQueue{};
+    size_t cmdHead = 0;
+    size_t cmdTail = 0;
+    size_t cmdCount = 0;
+    std::mutex cmdQueueMutex;
 
     uint32_t lastPingMs = 0;
     GameState lastGameState = IDLE;
@@ -49,8 +66,13 @@ private:
     bool isLogSubscriber(const uint32_t clientId) const;
     uint32_t getClientLastSeen(const uint32_t clientId) const;
 
+    bool enqueueCommand(const uint32_t clientId, const uint8_t *const data, const size_t len);
+    bool dequeueCommand(QueuedWsCommand &outCmd);
+    void processPendingCommands();
+    void sendPendingInitialStates();
+
     void broadcastWs(const String &message);
-    void sendStateToClient(AsyncWebSocketClient *const client);
+    void sendStateToClient(const uint32_t clientId);
     void handleWsEvent(AsyncWebSocketClient *const client, const AwsEventType type,
                        void *const arg, uint8_t *const data, const size_t len);
 
@@ -79,8 +101,9 @@ public:
     void init();
 
     /**
-     * Executes one non-real-time web maintenance cycle: processes DNS queries, manages
-     * WebSocket clients, flushes pending highscores/logs, and broadcasts game state/score deltas.
+     * Executes one non-real-time web maintenance cycle: processes queued WebSocket commands
+     * and initial state pushes, drains DNS queries, cleans up WebSocket clients, flushes
+     * persistence/logs, and broadcasts game state/score deltas.
      */
     void update();
 };
