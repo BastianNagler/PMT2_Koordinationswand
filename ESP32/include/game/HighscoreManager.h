@@ -22,7 +22,7 @@ inline constexpr size_t NUM_HIGHSCORES = 10;
  */
 struct HighscoreEntry
 {
-    uint8_t score = 0;
+    uint16_t score = 0;
     char name[MAX_NAME_LEN] = "---";
 };
 
@@ -54,7 +54,7 @@ public:
      * @param[in] newScore Numerical score achieved in game.
      * @param[in] isDefaultTime `true` if played under standard 60s rule, `false` for custom durations.
      */
-    void checkAndAdd(const uint8_t newScore, const bool isDefaultTime);
+    void checkAndAdd(const uint16_t newScore, const bool isDefaultTime);
 
     /**
      * Updates player name for a specific ranking entry in the highscore table.

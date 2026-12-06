@@ -17,8 +17,8 @@ struct RenderContext
     uint32_t startAnimStartTime;
     uint8_t targetP1;
     uint8_t targetP2;
-    uint8_t scoreP1;
-    uint8_t scoreP2;
+    uint16_t scoreP1;
+    uint16_t scoreP2;
     const std::array<RippleState, 2> &ripples;
 };
 
@@ -33,7 +33,7 @@ private:
                                 const uint32_t currentTime, const uint32_t startAnimStartTime);
     static void renderPlaying(LedDriver &leds, const RenderContext &ctx);
     static void renderWinner(LedDriver &leds, const GameMode mode, const GameSettings &settings,
-                             const uint8_t scoreP1, const uint8_t scoreP2);
+                             const uint16_t scoreP1, const uint16_t scoreP2);
 
 public:
     GameRenderer() = delete;

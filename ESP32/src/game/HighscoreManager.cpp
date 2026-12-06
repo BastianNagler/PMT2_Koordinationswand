@@ -81,7 +81,7 @@ void HighscoreManager::flushIfDirty()
     dirty60 = true;
 }
 
-void HighscoreManager::checkAndAdd(const uint8_t newScore, const bool isDefaultTime)
+void HighscoreManager::checkAndAdd(const uint16_t newScore, const bool isDefaultTime)
 {
     std::lock_guard<std::recursive_mutex> lock(mtx);
     auto &targetList = isDefaultTime ? highscores60 : highscoresDynamic;

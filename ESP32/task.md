@@ -158,10 +158,10 @@ Ziel: Deterministischer Hardware-Start nach jedem Reset, Schutz vor EMI-Störimp
 
 Ziel: Ausschluss von Zahlenüberläufen, unfairen Mehrfachtreffern und Dateiverlust bei Stromausfall.
 
-- [ ] **8.1 Verhinderung des `uint8_t`-Score-Überlaufs (> 255 Punkte) bei langen Spieldauern**
+- [x] **8.1 Verhinderung des `uint8_t`-Score-Überlaufs (> 255 Punkte) bei langen Spieldauern**
   - Problem: `scoreP1`, `scoreP2` und `HighscoreEntry::score` nutzen `uint8_t` (Maximum `255`), während `applyNewDuration()` Spieldauern bis zu `600 s` (10 Minuten) erlaubt. Ab Treffer 256 springt der Punktestand durch Integer-Wraparound wieder auf `0`.
   - Maßnahme: Umstellung aller Score-Felder, Getter, JSON-Payloads und Highscore-Einträge auf `uint16_t`.
-- [ ] **8.2 Schutz vor Gratis-Treffern bei gehaltenen oder klemmenden Sensoren während `PLAYING`**
+- [x] **8.2 Schutz vor Gratis-Treffern bei gehaltenen oder klemmenden Sensoren während `PLAYING`**
   - Problem: In `handlePlayingState()` wird aktuell auf Pegel (`sensors.isPressed(target)`) statt auf steigende Flanke geprüft. Lehnt sich ein Spieler gleichzeitig auf ein zweites Feld oder klemmt ein Sensor mechanisch auf `HIGH`, wird dieses Feld sofort in 0 ms als Treffer gewertet, sobald der Zufallsgenerator es auswählt.
   - Maßnahme: Treffererkennung in `PLAYING` auf steigende Flanke (`pressed && !prevPressed`) umstellen und aktuell gedrückte Felder bei `set_next_target()` nach Möglichkeit überspringen.
 - [ ] **8.3 Atomares LittleFS-Speichern mit Versions-/CRC-Header & persistente `GameSettings`**

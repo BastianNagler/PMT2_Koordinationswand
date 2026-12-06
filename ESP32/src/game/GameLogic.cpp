@@ -27,25 +27,38 @@ uint8_t GameLogic::getRandomGenerator(const uint8_t min, const uint8_t max) cons
 
 void GameLogic::set_next_target(const uint8_t player)
 {
-    uint8_t nextField = 0;
     uint8_t *const currentTarget = (player == 1) ? &targetP1 : &targetP2;
     uint8_t *const lastTarget = (player == 1) ? &lastP1 : &lastP2;
 
-    do
+    const uint8_t colStart = (currentMode == SINGLE_PLAYER || player == 1)
+                                 ? 0
+                                 : static_cast<uint8_t>(NUM_COLUMNS / 2);
+    const uint8_t colEnd = (currentMode == SINGLE_PLAYER || player == 2)
+                               ? NUM_COLUMNS
+                               : static_cast<uint8_t>(NUM_COLUMNS / 2);
+
+    std::array<uint8_t, NUM_FIELDS> candidates{};
+    size_t candidateCount = 0;
+
+    for (size_t pass = 0; pass < 2 && candidateCount == 0; ++pass)
     {
-        if (currentMode == SINGLE_PLAYER)
+        const bool requireUnpressed = (pass == 0);
+        for (uint8_t r = 0; r < NUM_ROWS; ++r)
         {
-            nextField = getRandomGenerator(0, NUM_FIELDS);
+            for (uint8_t c = colStart; c < colEnd; ++c)
+            {
+                const uint8_t field = static_cast<uint8_t>((r * NUM_COLUMNS) + c);
+                if (field != *lastTarget && (!requireUnpressed || !sensors.isPressed(field)))
+                {
+                    candidates[candidateCount++] = field;
+                }
+            }
         }
-        else
-        {
-            const uint8_t randRow = getRandomGenerator(0, NUM_ROWS);
-            const uint8_t randCol = (player == 1)
-                                        ? getRandomGenerator(0, NUM_COLUMNS / 2)
-                                        : getRandomGenerator(NUM_COLUMNS / 2, NUM_COLUMNS);
-            nextField = static_cast<uint8_t>((randRow * NUM_COLUMNS) + randCol);
-        }
-    } while (NUM_FIELDS > 1 && nextField == *lastTarget);
+    }
+
+    const uint8_t nextField = (candidateCount > 0)
+                                  ? candidates[getRandomGenerator(0, static_cast<uint8_t>(candidateCount))]
+                                  : colStart;
 
     *currentTarget = nextField;
     *lastTarget = nextField;
@@ -176,6 +189,10 @@ void GameLogic::handleStartAnimState(const uint32_t currentTime)
     }
 
     ripples = {};
+    for (uint8_t i = 0; i < NUM_FIELDS; ++i)
+    {
+        prevPlayingSensors[i] = sensors.isPressed(i);
+    }
     gameStartTime = currentTime;
 
     set_next_target(1);
@@ -200,24 +217,38 @@ void GameLogic::handlePlayingState(const uint32_t currentTime)
         }
     }
 
-    if (targetP1 < NUM_FIELDS && sensors.isPressed(targetP1))
+    if (targetP1 < NUM_FIELDS && sensors.isPressed(targetP1) && !prevPlayingSensors[targetP1])
     {
         const uint8_t hitBox = targetP1;
-        scoreP1 += 1;
+        if (scoreP1 < UINT16_MAX)
+        {
+            scoreP1 += 1;
+        }
         WebLog.printf("[GAME] P1 HIT Box %u -> Score P1=%u (elapsed=%lu ms)\n",
-                      hitBox, scoreP1, static_cast<unsigned long>(currentTime - gameStartTime));
+                      hitBox, static_cast<unsigned int>(scoreP1),
+                      static_cast<unsigned long>(currentTime - gameStartTime));
         ripples[0] = {true, hitBox, currentTime};
         set_next_target(1);
     }
 
-    if (currentMode == MULTI_PLAYER && targetP2 < NUM_FIELDS && sensors.isPressed(targetP2))
+    if (currentMode == MULTI_PLAYER && targetP2 < NUM_FIELDS &&
+        sensors.isPressed(targetP2) && !prevPlayingSensors[targetP2])
     {
         const uint8_t hitBox = targetP2;
-        scoreP2 += 1;
+        if (scoreP2 < UINT16_MAX)
+        {
+            scoreP2 += 1;
+        }
         WebLog.printf("[GAME] P2 HIT Box %u -> Score P1=%u P2=%u (elapsed=%lu ms)\n",
-                      hitBox, scoreP1, scoreP2, static_cast<unsigned long>(currentTime - gameStartTime));
+                      hitBox, static_cast<unsigned int>(scoreP1), static_cast<unsigned int>(scoreP2),
+                      static_cast<unsigned long>(currentTime - gameStartTime));
         ripples[1] = {true, hitBox, currentTime};
         set_next_target(2);
+    }
+
+    for (uint8_t i = 0; i < NUM_FIELDS; ++i)
+    {
+        prevPlayingSensors[i] = sensors.isPressed(i);
     }
 }
 
@@ -225,12 +256,13 @@ void GameLogic::handleGameOverState(const uint32_t currentTime)
 {
     if (currentMode == SINGLE_PLAYER)
     {
-        WebLog.printf("[GAME] Time up! Score: %d\n", scoreP1);
+        WebLog.printf("[GAME] Time up! Score: %u\n", static_cast<unsigned int>(scoreP1));
         highscoreManager.checkAndAdd(scoreP1, activeMatchDurationMs == DEFAULT_MATCH_DURATION_MS);
     }
     else
     {
-        WebLog.printf("[GAME] Time up! P1: %d | P2: %d\n", scoreP1, scoreP2);
+        WebLog.printf("[GAME] Time up! P1: %u | P2: %u\n",
+                      static_cast<unsigned int>(scoreP1), static_cast<unsigned int>(scoreP2));
     }
 
     cooldownStartTime = currentTime;
@@ -288,13 +320,13 @@ GameMode GameLogic::getGameMode() const
     return currentMode;
 }
 
-uint8_t GameLogic::getScoreP1() const
+uint16_t GameLogic::getScoreP1() const
 {
     std::lock_guard<std::mutex> lock(stateMutex);
     return scoreP1;
 }
 
-uint8_t GameLogic::getScoreP2() const
+uint16_t GameLogic::getScoreP2() const
 {
     std::lock_guard<std::mutex> lock(stateMutex);
     return scoreP2;

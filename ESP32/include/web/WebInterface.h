@@ -38,8 +38,8 @@ private:
 
     uint32_t lastPingMs = 0;
     GameState lastGameState = IDLE;
-    uint8_t lastScoreP1 = 0;
-    uint8_t lastScoreP2 = 0;
+    uint16_t lastScoreP1 = 0;
+    uint16_t lastScoreP2 = 0;
 
     ClientMeta *getClientMetaUnsafe(const uint32_t clientId);
     void registerClient(const uint32_t clientId);

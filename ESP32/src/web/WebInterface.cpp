@@ -479,8 +479,8 @@ void WebInterface::update()
 {
     const GameState currentState = game.getGameState();
     const GameMode currentMode = game.getGameMode();
-    const uint8_t scoreP1 = game.getScoreP1();
-    const uint8_t scoreP2 = game.getScoreP2();
+    const uint16_t scoreP1 = game.getScoreP1();
+    const uint16_t scoreP2 = game.getScoreP2();
 
     cleanupClientsAndLogs();
     game.flushHighscores();

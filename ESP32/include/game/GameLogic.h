@@ -90,8 +90,8 @@ private:
     GameState gameState = IDLE;
     GameMode currentMode = SINGLE_PLAYER;
 
-    uint8_t scoreP1 = 0;
-    uint8_t scoreP2 = 0;
+    uint16_t scoreP1 = 0;
+    uint16_t scoreP2 = 0;
     uint8_t targetP1 = NUM_FIELDS + 1;
     uint8_t targetP2 = NUM_FIELDS + 1;
     uint8_t lastP1 = NUM_FIELDS + 1;
@@ -101,6 +101,7 @@ private:
     uint32_t startAnimStartTime = 0;
     uint32_t gameStartTime = 0;
     std::array<RippleState, 2> ripples{};
+    std::array<bool, NUM_FIELDS> prevPlayingSensors{};
     bool prevStart0 = true;
     bool prevStart7 = true;
     bool prevStart15 = true;
@@ -158,14 +159,14 @@ public:
      *
      * @return Numerical score count.
      */
-    uint8_t getScoreP1() const;
+    uint16_t getScoreP1() const;
 
     /**
      * Retrieves current score for Player 2 (multiplayer).
      *
      * @return Numerical score count.
      */
-    uint8_t getScoreP2() const;
+    uint16_t getScoreP2() const;
 
     /**
      * Retrieves the timestamp when the current match started.

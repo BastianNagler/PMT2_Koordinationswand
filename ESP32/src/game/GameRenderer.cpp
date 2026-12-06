@@ -123,7 +123,7 @@ void GameRenderer::renderPlaying(LedDriver &leds, const RenderContext &ctx)
 }
 
 void GameRenderer::renderWinner(LedDriver &leds, const GameMode mode, const GameSettings &settings,
-                                const uint8_t scoreP1, const uint8_t scoreP2)
+                                const uint16_t scoreP1, const uint16_t scoreP2)
 {
     if (mode == SINGLE_PLAYER)
     {

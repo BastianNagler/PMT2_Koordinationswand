@@ -33,7 +33,7 @@ static uint32_t parseHexColor(const char *const hexStr)
     return static_cast<uint32_t>(strtoul(ptr, nullptr, 16));
 }
 
-String WebProtocol::buildScoreJson(const uint8_t scoreP1, const uint8_t scoreP2)
+String WebProtocol::buildScoreJson(const uint16_t scoreP1, const uint16_t scoreP2)
 {
     JsonDocument doc;
     doc["action"] = "update counter";

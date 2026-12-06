@@ -31,7 +31,7 @@ public:
      *
      * @return Serialized JSON payload string.
      */
-    static String buildScoreJson(const uint8_t scoreP1, const uint8_t scoreP2);
+    static String buildScoreJson(const uint16_t scoreP1, const uint16_t scoreP2);
 
     /**
      * Serializes a match start notification including remaining or total duration.
