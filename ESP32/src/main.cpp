@@ -34,38 +34,58 @@ GameLogic gameInstance(sensorState, leds);
 static StaticSemaphore_t inputReadySemBuf;
 static SemaphoreHandle_t inputReadySem = nullptr;
 
-static void inputTask(void* pvParameters);
-static void gameTask(void* pvParameters);
-static void webTask(void* pvParameters);
-static void ledTask(void* pvParameters);
-static void heartbeatTask(void* pvParameters);
+static void inputTask(void *pvParameters);
+static void gameTask(void *pvParameters);
+static void webTask(void *pvParameters);
+static void ledTask(void *pvParameters);
+static void heartbeatTask(void *pvParameters);
 
-static const char* resetReasonToStr(const esp_reset_reason_t reason) {
-    switch (reason) {
-        case ESP_RST_POWERON:  return "POWERON";
-        case ESP_RST_SW:       return "SW_RESET";
-        case ESP_RST_PANIC:    return "PANIC";
-        case ESP_RST_INT_WDT:  return "INT_WDT";
-        case ESP_RST_TASK_WDT: return "TASK_WDT";
-        case ESP_RST_WDT:      return "OTHER_WDT";
-        case ESP_RST_BROWNOUT: return "BROWNOUT";
-        case ESP_RST_USB:      return "USB";
-        default:               return "OTHER";
+static const char *resetReasonToStr(const esp_reset_reason_t reason)
+{
+    switch (reason)
+    {
+    case ESP_RST_POWERON:
+        return "POWERON";
+    case ESP_RST_SW:
+        return "SW_RESET";
+    case ESP_RST_PANIC:
+        return "PANIC";
+    case ESP_RST_INT_WDT:
+        return "INT_WDT";
+    case ESP_RST_TASK_WDT:
+        return "TASK_WDT";
+    case ESP_RST_WDT:
+        return "OTHER_WDT";
+    case ESP_RST_BROWNOUT:
+        return "BROWNOUT";
+    case ESP_RST_USB:
+        return "USB";
+    default:
+        return "OTHER";
     }
 }
 
-static const char* gameStateToStr(const GameState state) {
-    switch (state) {
-        case IDLE:       return "IDLE";
-        case START_ANIM: return "START_ANIM";
-        case PLAYING:    return "PLAYING";
-        case GAME_OVER:  return "GAME_OVER";
-        case COOLDOWN:   return "COOLDOWN";
-        default:         return "UNKNOWN";
+static const char *gameStateToStr(const GameState state)
+{
+    switch (state)
+    {
+    case IDLE:
+        return "IDLE";
+    case START_ANIM:
+        return "START_ANIM";
+    case PLAYING:
+        return "PLAYING";
+    case GAME_OVER:
+        return "GAME_OVER";
+    case COOLDOWN:
+        return "COOLDOWN";
+    default:
+        return "UNKNOWN";
     }
 }
 
-void setup() {
+void setup()
+{
     // Hold SN74AHCT125N level-shifter outputs High-Z (~OE is active-low) until LedDriver::init()
     pinMode(LED_DATA_EN_PIN, OUTPUT);
     digitalWrite(LED_DATA_EN_PIN, HIGH);
@@ -86,9 +106,12 @@ void setup() {
                   I2C_SDA_PIN, I2C_SCL_PIN, static_cast<unsigned long>(I2C_FREQ_HZ), IO_EXPANDER_RESET_PIN,
                   IO_EXPANDER_IRQ_PINS[0], IO_EXPANDER_IRQ_PINS[1]);
 
-    if (!LittleFS.begin(true)) {
+    if (!LittleFS.begin(true))
+    {
         WebLog.print("[ERROR] LittleFS mounting failed at boot\n");
-    } else {
+    }
+    else
+    {
         WebLog.print("[SETUP] LittleFS mounted successfully\n");
     }
 
@@ -104,17 +127,22 @@ void setup() {
         .trigger_panic = true,
     };
     esp_err_t wdtInitErr = esp_task_wdt_reconfigure(&twdtConfig);
-    if (wdtInitErr == ESP_ERR_INVALID_STATE) {
+    if (wdtInitErr == ESP_ERR_INVALID_STATE)
+    {
         wdtInitErr = esp_task_wdt_init(&twdtConfig);
     }
-    if (wdtInitErr != ESP_OK) {
+    if (wdtInitErr != ESP_OK)
+    {
         WebLog.printf("[ERROR] TWDT initialization failed (0x%X)\n", wdtInitErr);
     }
 #else
     const esp_err_t wdtDeinitErr = esp_task_wdt_deinit();
-    if (wdtDeinitErr != ESP_OK && wdtDeinitErr != ESP_ERR_INVALID_STATE) {
+    if (wdtDeinitErr != ESP_OK && wdtDeinitErr != ESP_ERR_INVALID_STATE)
+    {
         WebLog.printf("[WDT] TWDT deinit returned 0x%X\n", wdtDeinitErr);
-    } else {
+    }
+    else
+    {
         WebLog.print("[WDT] TWDT disabled for debug build\n");
     }
 #endif
@@ -124,27 +152,32 @@ void setup() {
     BaseType_t ret;
 
     ret = xTaskCreatePinnedToCore(inputTask, "Input Task", 4096, nullptr, 4, nullptr, 1);
-    if (ret != pdPASS) {
+    if (ret != pdPASS)
+    {
         WebLog.printf("[ERROR] Failed to create Input Task (err: %d)\n", ret);
     }
 
     ret = xTaskCreatePinnedToCore(gameTask, "Game Task", 4096, nullptr, 3, nullptr, 1);
-    if (ret != pdPASS) {
+    if (ret != pdPASS)
+    {
         WebLog.printf("[ERROR] Failed to create Game Task (err: %d)\n", ret);
     }
 
     ret = xTaskCreatePinnedToCore(ledTask, "LED Task", 4096, nullptr, 2, nullptr, 1);
-    if (ret != pdPASS) {
+    if (ret != pdPASS)
+    {
         WebLog.printf("[ERROR] Failed to create LED Task (err: %d)\n", ret);
     }
 
     ret = xTaskCreatePinnedToCore(heartbeatTask, "Heartbeat Task", 2048, nullptr, 1, nullptr, 1);
-    if (ret != pdPASS) {
+    if (ret != pdPASS)
+    {
         WebLog.printf("[ERROR] Failed to create Heartbeat Task (err: %d)\n", ret);
     }
 
     ret = xTaskCreatePinnedToCore(webTask, "Web Task", 8192, nullptr, 1, nullptr, 0);
-    if (ret != pdPASS) {
+    if (ret != pdPASS)
+    {
         WebLog.printf("[ERROR] Failed to create Web Task (err: %d)\n", ret);
     }
 
@@ -154,35 +187,46 @@ void setup() {
 /**
  * High-priority input polling task scanning I/O expanders and discrete inputs.
  */
-static void inputTask(void* pvParameters) {
+static void inputTask(void *pvParameters)
+{
     WebLog.print("[TASK] Input Task running on Core 1\n");
     static IoExpander expanders(NUM_IO_EXPANDER, IO_EXPANDER_ADDRESSES, IO_EXPANDER_IRQ_PINS);
 
-    if (!expanders.init(sensorState, NUM_FIELDS)) {
+    if (!expanders.init(sensorState, NUM_FIELDS))
+    {
         heartbeat.setError();
     }
-    if (inputReadySem != nullptr) {
+    if (inputReadySem != nullptr)
+    {
         xSemaphoreGive(inputReadySem);
     }
 
 #if CWALL_ENABLE_TWDT
     const esp_err_t wdtErr = esp_task_wdt_add(nullptr);
-    if (wdtErr != ESP_OK) {
+    if (wdtErr != ESP_OK)
+    {
         WebLog.printf("[WDT] [INFO] Input Task TWDT not active (0x%X)\n", wdtErr);
     }
 #endif
 
-    while (true) {
-        if (!expanders.read(sensorState, NUM_FIELDS)) {
+    while (true)
+    {
+        if (!expanders.read(sensorState, NUM_FIELDS))
+        {
             WebLog.print("[ERROR] IO-Expander read fault, initiating bus recovery\n");
-            if (expanders.resetAndReinit()) {
+            if (expanders.resetAndReinit())
+            {
                 WebLog.print("[IO-EXPANDER] Expanders reset and re-initialized\n");
                 heartbeat.clearError();
-            } else {
+            }
+            else
+            {
                 WebLog.print("[ERROR] Failed to restore expanders after reset\n");
                 heartbeat.setError();
             }
-        } else if (heartbeat.getError() && expanders.areAllInitialized()) {
+        }
+        else if (heartbeat.getError() && expanders.areAllInitialized())
+        {
             heartbeat.clearError();
         }
 
@@ -196,21 +240,25 @@ static void inputTask(void* pvParameters) {
 /**
  * Core game task calculating transitions and animations at 100 Hz.
  */
-static void gameTask(void* pvParameters) {
+static void gameTask(void *pvParameters)
+{
     WebLog.print("[TASK] Game Task running on Core 1\n");
-    if (inputReadySem != nullptr) {
+    if (inputReadySem != nullptr)
+    {
         xSemaphoreTake(inputReadySem, pdMS_TO_TICKS(500));
     }
     gameInstance.init();
 
 #if CWALL_ENABLE_TWDT
     const esp_err_t wdtErr = esp_task_wdt_add(nullptr);
-    if (wdtErr != ESP_OK) {
+    if (wdtErr != ESP_OK)
+    {
         WebLog.printf("[WDT] [INFO] Game Task TWDT not active (0x%X)\n", wdtErr);
     }
 #endif
 
-    while (true) {
+    while (true)
+    {
         gameInstance.run(millis());
 
 #if CWALL_ENABLE_TWDT
@@ -223,19 +271,22 @@ static void gameTask(void* pvParameters) {
 /**
  * Networking task hosting the SoftAP web server and WebSocket broadcaster.
  */
-static void webTask(void* pvParameters) {
+static void webTask(void *pvParameters)
+{
     WebLog.print("[TASK] Web Task running on Core 0\n");
     static WebInterface webInterface(gameInstance, WebLog);
     webInterface.init();
 
 #if CWALL_ENABLE_TWDT
     const esp_err_t wdtErr = esp_task_wdt_add(nullptr);
-    if (wdtErr != ESP_OK) {
+    if (wdtErr != ESP_OK)
+    {
         WebLog.printf("[WDT] [INFO] Web Task TWDT not active (0x%X)\n", wdtErr);
     }
 #endif
 
-    while (true) {
+    while (true)
+    {
         webInterface.update();
 
 #if CWALL_ENABLE_TWDT
@@ -248,18 +299,21 @@ static void webTask(void* pvParameters) {
 /**
  * High-priority display task rendering the frame buffer to physical WS2812 strips.
  */
-static void ledTask(void* pvParameters) {
+static void ledTask(void *pvParameters)
+{
     WebLog.print("[TASK] LED Task running on Core 1\n");
     leds.init();
 
 #if CWALL_ENABLE_TWDT
     const esp_err_t wdtErr = esp_task_wdt_add(nullptr);
-    if (wdtErr != ESP_OK) {
+    if (wdtErr != ESP_OK)
+    {
         WebLog.printf("[WDT] [INFO] LED Task TWDT not active (0x%X)\n", wdtErr);
     }
 #endif
 
-    while (true) {
+    while (true)
+    {
         leds.show();
 
 #if CWALL_ENABLE_TWDT
@@ -272,17 +326,20 @@ static void ledTask(void* pvParameters) {
 /**
  * Low-priority task driving the heartbeat status LED.
  */
-static void heartbeatTask(void* pvParameters) {
+static void heartbeatTask(void *pvParameters)
+{
     WebLog.print("[TASK] Heartbeat Task running on Core 1\n");
 
 #if CWALL_ENABLE_TWDT
     const esp_err_t wdtErr = esp_task_wdt_add(nullptr);
-    if (wdtErr != ESP_OK) {
+    if (wdtErr != ESP_OK)
+    {
         WebLog.printf("[WDT] [INFO] Heartbeat Task TWDT not active (0x%X)\n", wdtErr);
     }
 #endif
 
-    while (true) {
+    while (true)
+    {
         heartbeat.update();
 #if CWALL_ENABLE_TWDT
         esp_task_wdt_reset();
@@ -291,11 +348,14 @@ static void heartbeatTask(void* pvParameters) {
     }
 }
 
-void loop() {
+void loop()
+{
     vTaskDelay(pdMS_TO_TICKS(5000));
     uint32_t activeMask = 0;
-    for (uint8_t i = 0; i < NUM_FIELDS && i < 32; ++i) {
-        if (sensorState.isPressed(i)) {
+    for (uint8_t i = 0; i < NUM_FIELDS && i < 32; ++i)
+    {
+        if (sensorState.isPressed(i))
+        {
             activeMask |= (1UL << i);
         }
     }

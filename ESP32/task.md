@@ -221,5 +221,54 @@ Ziel: Klare Schichtentrennung (`drivers/`, `game/`, `web/`), einheitliche Namens
   - Problem: Werte wie `60000` (Standard-Matchdauer), Starttaster (`0`, `7`, `15`), Abbruch-Kombination (`{0, 1, 2, 3}`) und SoftAP-Zugangsdaten sind über mehrere `.cpp`-Dateien verteilt.
   - Maßnahme: Alle System-, Spielregel- und AP-Konstanten benannt (`DEFAULT_MATCH_DURATION_MS`, `WIFI_AP_SSID` etc.) zentral in `config.h` bündeln.
 
+---
 
+## Phase 11: Visuelles Feedback, Idle-Verhalten & Spielmodi
 
+Ziel: Visuell ansprechender Standby-Modus bei längerer Inaktivität, klares Zeit-Feedback an der Wand und Erweiterung des Spielspaßes.
+
+- [ ] **11.1 Zeitgesteuerte Idle-Animation mit Abbruch per Tipp zur Spielmodus-Wahl**
+  - Problem: Im `IDLE`-Zustand blinken dauerhaft nur die Startfelder (`Box 0`, `7`, `15`), wenn über längere Zeit kein Spiel gestartet wird.
+  - Maßnahme:
+    1. Konfigurierbare Wartezeit (`IDLE_ANIM_TIMEOUT_MS` in `config.h`) ab Eintritt in `IDLE` bzw. letzter Benutzerinteraktion erfassen.
+    2. Nach Ablauf der Wartezeit (sofern kein Auto-Start greift) in `GameRenderer` eine laufende Standby-/Idle-Animation auf der Matrix abspielen.
+    3. Sobald ein beliebiges Sensorfeld angetippt wird (steigende Flanke, um gehaltene/klemmende Sensoren zu ignorieren), die Animation sofort abbrechen, den Timer zurücksetzen und wieder die reguläre Spielmodus-Wahl (`Box 0` = Singleplayer, `Box 7`/`15` = Multiplayer) anzeigen (ohne den Tipp direkt als Spielstart zu werten).
+- [ ] **11.2 `AUTO_START_GAME` standardmäßig deaktivieren (`false` in `config.h`)**
+  - Problem: Bei `AUTO_START_GAME = true` startet die Wand im Leerlauf jede Minute automatisch ein 60-s-Spiel ins Leere, setzt `hasPlayedGame = true` (`"Singleplayer: 0 Punkte"`) und verhindert die normale Nutzung der Idle-Animation.
+  - Maßnahme: `AUTO_START_GAME` als Default auf `false` setzen; für Messe-/Demo-Betrieb bleibt Auto-Start weiterhin im Einstellungs-Modal aktivierbar.
+- [ ] **11.3 Visueller Endspurt-Hinweis in den letzten 3–5 Sekunden**
+  - Problem: Spieler blicken während eines laufenden Spiels auf die Wand statt aufs Smartphone und bemerken das Spielende erst abrupt.
+  - Maßnahme: In `GameRenderer::renderPlaying()` in den letzten 3–5 Sekunden ein klares visuelles Signal einblenden (z. B. kurzes Pulsieren des Zielfelds oder dezentes Aufblitzen der Eckfelder).
+
+---
+
+## Phase 12: Spielfluss-Fixes, Absicherung & Web-Bedienung
+
+Ziel: Saubere Behandlung verbleibender Edge-Cases im Spielablauf, Schutz vor Fehlbedienung im offenen WLAN und komfortable Steuerung über das Web-UI.
+
+- [ ] **12.1 Sauberer Spielabbruch (`Box 0+1+2+3`) ohne Highscore-Wertung & ohne 5-s-Cooldown**
+  - Problem: In `GameLogic::run()` wechselt `isGameAbortRequested()` in `GAME_OVER`. Dadurch wird ein abgebrochenes Spiel (auch während `START_ANIM`) fälschlich in die Highscores eingetragen, setzt `hasPlayedGame = true` und blockiert 5 s im `COOLDOWN`.
+  - Maßnahme: Bei Abbruch ohne Highscore-Eintrag direkt (oder nach kurzem rotem Bestätigungsblinken) mit synchronisierten `prevStart0/7/15` nach `IDLE` wechseln und Clients aktualisieren.
+- [ ] **12.2 Synchroner Browser-Timer bei Reconnect während `START_ANIM`**
+  - Problem: `WebInterface::sendStateToClient()` sendet bei `state == START_ANIM` bereits `"start game"` mit voller Spieldauer, wodurch der Browser-Countdown bis zu 2 s vor dem eigentlichen Spielstart anläuft.
+  - Maßnahme: `"start game"` beim Reconnect erst ab `state == PLAYING` senden (während `START_ANIM` folgt ohnehin kurz darauf der synchrone Broadcast für alle Clients).
+- [ ] **12.3 Einstellbare LED-Helligkeit (`brightness`) im Einstellungs-Modal**
+  - Problem: `MAX_BRIGHTNESS = 255` ist fest eincompiliert — in dunklen Räumen zu grell und stromintensiv, bei Tageslicht dagegen nötig.
+  - Maßnahme: Helligkeit (z. B. 10–100 %) in `GameSettings` / `SettingsManager` (NVS-persistent) aufnehmen, per Slider im Modal steuerbar machen und in `LedDriver` live anwenden (`FastLED.setBrightness()`).
+- [ ] **12.4 Remote-Start & Spielabbruch über das Web-UI**
+  - Ziel: Betreuer können Spiele direkt vom Tablet/Handy starten oder abbrechen — und Entwickler können das komplette Spiel ohne angeschlossene MCP23018-Hardware testen.
+  - Maßnahme: WebSocket-Kommandos (`start_single`, `start_multi`, `abort_game`) in `WebProtocol` / `GameLogic` ergänzen und im Admin-/Steuerungsbereich des Web-UI einbinden.
+- [ ] **12.5 Live-Verbindungsstatus-Anzeige (Online / Reconnecting) im Web-UI**
+  - Problem: Bricht die WLAN-/WebSocket-Verbindung ab, wirkt die Seite eingefroren, da der Status nur in `console.log` erscheint.
+  - Maßnahme: Kleinen Status-Indikator (grün = verbunden, orange/rot = verbindet neu…) im Header von `index.html` anzeigen.
+
+---
+
+## Phase 13: Diagnose, Wartung & Code-Hygiene
+
+Ziel: Schnelle Fehlersuche direkt an der aufgebauten Wand, kabellose Updates im verbauten Zustand und einheitlicher Code-Stil.
+
+- [ ] **13.1 Hardware- & Sensor-Diagnoseansicht (4×8 Live-Grid & LED-Einzeltest)**
+  - Problem: Klemmende Taster, Verdrahtungsfehler oder I2C-/Expander-Ausfälle sind bisher nur alle 5 s als Hex-Maske (`Sensors=0x...`) im Text-Log erkennbar.
+  - Maßnahme: Kompakte 4×8-Live-Matrix im Web-UI (z. B. im Diagnose-/Log-Bereich), die gedrückte/klemmende Felder und den Expander-Status (`Err=0/1`) grafisch anzeigt.
+  - Im selben Fenster sollte man die Felder drücken können um das Testen ohne Hardware zu simulieren.
