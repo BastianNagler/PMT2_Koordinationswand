@@ -15,16 +15,18 @@
  * Hosts the SoftAP, captive-portal DNS, LittleFS HTTP routes, and WebSocket server
  * for the cWall dashboard on Core 0.
  */
-class WebInterface {
+class WebInterface
+{
 private:
-    struct ClientMeta {
+    struct ClientMeta
+    {
         uint32_t id = 0;
         uint32_t lastSeenMs = 0;
         bool isLogSubscriber = false;
     };
 
-    GameLogic& game;
-    WebLogClass& webLog;
+    GameLogic &game;
+    WebLogClass &webLog;
 
     AsyncWebServer server;
     AsyncWebSocket ws;
@@ -39,7 +41,7 @@ private:
     uint8_t lastScoreP1 = 0;
     uint8_t lastScoreP2 = 0;
 
-    ClientMeta* getClientMetaUnsafe(const uint32_t clientId);
+    ClientMeta *getClientMetaUnsafe(const uint32_t clientId);
     void registerClient(const uint32_t clientId);
     void unregisterClient(const uint32_t clientId);
     void markActivity(const uint32_t clientId);
@@ -47,16 +49,16 @@ private:
     bool isLogSubscriber(const uint32_t clientId) const;
     uint32_t getClientLastSeen(const uint32_t clientId) const;
 
-    void broadcastWs(const String& message);
-    void sendStateToClient(AsyncWebSocketClient* const client);
-    void handleWsEvent(AsyncWebSocket* const serverInstance, AsyncWebSocketClient* const client,
-                       const AwsEventType type, void* const arg, uint8_t* const data, const size_t len);
+    void broadcastWs(const String &message);
+    void sendStateToClient(AsyncWebSocketClient *const client);
+    void handleWsEvent(AsyncWebSocket *const serverInstance, AsyncWebSocketClient *const client,
+                       const AwsEventType type, void *const arg, uint8_t *const data, const size_t len);
 
     void setupWifiAndDns();
     void registerHttpRoutes();
     void cleanupClientsAndLogs();
 
-    static bool isLogSubscriberAdapter(const uint32_t clientId, const void* const context);
+    static bool isLogSubscriberAdapter(const uint32_t clientId, const void *const context);
 
 public:
     /**
@@ -65,11 +67,11 @@ public:
      * @param[in,out] gameLogic Reference to the shared game state machine.
      * @param[in,out] log Reference to the thread-safe system logger.
      */
-    WebInterface(GameLogic& gameLogic, WebLogClass& log);
+    WebInterface(GameLogic &gameLogic, WebLogClass &log);
 
     ~WebInterface() = default;
-    WebInterface(const WebInterface&) = delete;
-    WebInterface& operator=(const WebInterface&) = delete;
+    WebInterface(const WebInterface &) = delete;
+    WebInterface &operator=(const WebInterface &) = delete;
 
     /**
      * Initializes WiFi SoftAP, DNS captive portal, LittleFS routes, and WebSocket endpoints.

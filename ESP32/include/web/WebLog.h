@@ -13,7 +13,7 @@ inline constexpr size_t MAX_LOG_LINES = 500;
 inline constexpr size_t MAX_LOG_LINE_LEN = 128;
 
 /** Function pointer type for evaluating whether a WebSocket client should receive logs. */
-using LogSubscriberFilter = bool (*)(const uint32_t clientId, const void* const context);
+using LogSubscriberFilter = bool (*)(const uint32_t clientId, const void *const context);
 
 /**
  * Thread-safe, zero-runtime-allocation circular log buffer.
@@ -23,7 +23,8 @@ using LogSubscriberFilter = bool (*)(const uint32_t clientId, const void* const 
  * PSRAM during boot via `init()`, and WebSocket distribution is performed solely
  * inside `webTask`.
  */
-class WebLogClass : public Print {
+class WebLogClass : public Print
+{
 private:
     char (*ringBuffer)[MAX_LOG_LINE_LEN] = nullptr;
     char (*historySnapshot)[MAX_LOG_LINE_LEN] = nullptr;
@@ -35,18 +36,18 @@ private:
     char currentLine[MAX_LOG_LINE_LEN];
     size_t currentLineLen = 0;
 
-    AsyncWebSocket* webSocket = nullptr;
+    AsyncWebSocket *webSocket = nullptr;
     mutable std::mutex logMutex;
     mutable std::mutex historyMutex;
 
-    bool appendChar(const uint8_t c, char* const outLine, size_t& outLen);
-    bool commitCurrentLine(char* const outLine, size_t& outLen);
+    bool appendChar(const uint8_t c, char *const outLine, size_t &outLen);
+    bool commitCurrentLine(char *const outLine, size_t &outLen);
 
 public:
     WebLogClass();
     ~WebLogClass() override = default;
-    WebLogClass(const WebLogClass&) = delete;
-    WebLogClass& operator=(const WebLogClass&) = delete;
+    WebLogClass(const WebLogClass &) = delete;
+    WebLogClass &operator=(const WebLogClass &) = delete;
 
     /**
      * Allocates the log ring buffer and history snapshot buffer once in Octal PSRAM.
@@ -63,7 +64,7 @@ public:
      *
      * @return Number of bytes written to the log buffer.
      */
-    size_t printf(const char* const format, ...) __attribute__((format(printf, 2, 3)));
+    size_t printf(const char *const format, ...) __attribute__((format(printf, 2, 3)));
 
     /**
      * Writes a single character to the internal line buffer and flushes completed lines to Serial.
@@ -82,14 +83,14 @@ public:
      *
      * @return Total number of bytes written.
      */
-    size_t write(const uint8_t* const buffer, const size_t size) override;
+    size_t write(const uint8_t *const buffer, const size_t size) override;
 
     /**
      * Associates the pointer to the active WebSocket server instance.
      *
      * @param[in] ws Pointer to the server `AsyncWebSocket` instance.
      */
-    void setWebSocket(AsyncWebSocket* const ws);
+    void setWebSocket(AsyncWebSocket *const ws);
 
     /**
      * Periodically called strictly within `webTask` to flush newly arrived log
@@ -98,7 +99,7 @@ public:
      * @param[in] filter Optional predicate returning `true` if the client ID has requested logs.
      * @param[in] context Optional opaque context pointer forwarded to `filter`.
      */
-    void flushPendingLogs(const LogSubscriberFilter filter = nullptr, const void* const context = nullptr);
+    void flushPendingLogs(const LogSubscriberFilter filter = nullptr, const void *const context = nullptr);
 
     /**
      * Exports all currently held log lines into an ArduinoJson document.

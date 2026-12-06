@@ -10,7 +10,8 @@
 /**
  * Outcome produced by parsing and executing an incoming WebSocket command.
  */
-struct WebCommandResult {
+struct WebCommandResult
+{
     String directReply;
     String broadcastMessage;
     bool subscribeLogs = false;
@@ -19,7 +20,8 @@ struct WebCommandResult {
 /**
  * Stateless JSON protocol codec and command dispatcher for the cWall WebSocket API.
  */
-class WebProtocol {
+class WebProtocol
+{
 public:
     /**
      * Serializes a live score update message.
@@ -48,7 +50,7 @@ public:
      *
      * @return Serialized JSON payload string.
      */
-    static String buildGameOverJson(const GameLogic& game);
+    static String buildGameOverJson(const GameLogic &game);
 
     /**
      * Serializes the current configurable game settings for the dashboard modal.
@@ -57,7 +59,7 @@ public:
      *
      * @return Serialized JSON payload string.
      */
-    static String buildConfigJson(const GameSettings& settings);
+    static String buildConfigJson(const GameSettings &settings);
 
     /**
      * Parses a JSON WebSocket command frame, applies mutations to `game`, and returns
@@ -70,6 +72,6 @@ public:
      *
      * @return `WebCommandResult` describing direct reply, broadcast payload, and subscription state.
      */
-    static WebCommandResult handleCommand(const uint8_t* const data, const size_t len,
-                                          GameLogic& game, WebLogClass& webLog);
+    static WebCommandResult handleCommand(const uint8_t *const data, const size_t len,
+                                          GameLogic &game, WebLogClass &webLog);
 };

@@ -14,15 +14,16 @@
  * Automatically adapts to `NUM_FIELDS` with zero dynamic allocation, eliminating
  * any 32-bit integer limits or bitshift overflows.
  */
-class SensorState {
+class SensorState
+{
 private:
     std::array<std::atomic<bool>, NUM_FIELDS> states;
 
 public:
     SensorState();
     ~SensorState() = default;
-    SensorState(const SensorState&) = delete;
-    SensorState& operator=(const SensorState&) = delete;
+    SensorState(const SensorState &) = delete;
+    SensorState &operator=(const SensorState &) = delete;
 
     /**
      * Updates the pressed state of a single sensor field.
@@ -58,14 +59,15 @@ public:
      *
      * @return `true` if every specified sensor is pressed, `false` otherwise.
      */
-    bool areAllPressed(const uint8_t* const indices, const size_t count) const;
+    bool areAllPressed(const uint8_t *const indices, const size_t count) const;
 
     /**
      * Retrieves the total number of sensor fields managed by this container.
      *
      * @return Maximum supported field count (`NUM_FIELDS`).
      */
-    constexpr size_t size() const {
+    constexpr size_t size() const
+    {
         return NUM_FIELDS;
     }
 

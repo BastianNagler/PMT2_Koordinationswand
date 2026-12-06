@@ -137,13 +137,13 @@ inline constexpr std::array<uint8_t, 4> ABORT_COMBO_FIELDS = {0, 1, 2, 3};
 // ============================================================================
 
 /** Wi-Fi SoftAP network SSID broadcast by the wall controller. */
-inline constexpr const char* WIFI_AP_SSID = "C-Wall";
+inline constexpr const char *WIFI_AP_SSID = "C-Wall";
 
 /** WPA2 passphrase for the Wi-Fi SoftAP. */
-inline constexpr const char* WIFI_AP_PASS = "cwallpassword";
+inline constexpr const char *WIFI_AP_PASS = "cwallpassword";
 
 /** mDNS hostname (`http://cwall.local`). */
-inline constexpr const char* WIFI_MDNS_HOSTNAME = "cwall";
+inline constexpr const char *WIFI_MDNS_HOSTNAME = "cwall";
 
 /** Wi-Fi 2.4 GHz radio channel used by the SoftAP. */
 inline constexpr uint8_t WIFI_AP_CHANNEL = 1;

@@ -20,7 +20,8 @@ inline constexpr size_t NUM_HIGHSCORES = 10;
 /**
  * Single highscore record storing the numerical score and player name.
  */
-struct HighscoreEntry {
+struct HighscoreEntry
+{
     uint8_t score = 0;
     char name[MAX_NAME_LEN] = "---";
 };
@@ -28,7 +29,8 @@ struct HighscoreEntry {
 /**
  * Manages persistent (LittleFS) and dynamic game highscores with thread safety.
  */
-class HighscoreManager {
+class HighscoreManager
+{
 private:
     std::array<HighscoreEntry, NUM_HIGHSCORES> highscores60{};
     std::array<HighscoreEntry, NUM_HIGHSCORES> highscoresDynamic{};
@@ -38,8 +40,8 @@ private:
 public:
     HighscoreManager() = default;
     ~HighscoreManager() = default;
-    HighscoreManager(const HighscoreManager&) = delete;
-    HighscoreManager& operator=(const HighscoreManager&) = delete;
+    HighscoreManager(const HighscoreManager &) = delete;
+    HighscoreManager &operator=(const HighscoreManager &) = delete;
 
     /**
      * Loads highscores from LittleFS storage or re-initializes table if absent or corrupt.
@@ -61,7 +63,7 @@ public:
      * @param[in] newName Null-terminated player name string.
      * @param[in] isDefaultTime `true` for 60s table, `false` for dynamic table.
      */
-    void updateHighscoreName(const int index, const char* const newName, const bool isDefaultTime);
+    void updateHighscoreName(const int index, const char *const newName, const bool isDefaultTime);
 
     /**
      * Returns a thread-safe copy of the requested highscore table.

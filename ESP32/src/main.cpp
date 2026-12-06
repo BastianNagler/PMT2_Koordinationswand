@@ -34,6 +34,9 @@ HeartbeatLed heartbeat;
 /** Core game state machine engine. */
 GameLogic gameInstance(sensorState, leds);
 
+static StaticSemaphore_t inputReadySemBuf;
+static SemaphoreHandle_t inputReadySem = nullptr;
+
 static void inputTask(void* pvParameters);
 static void gameTask(void* pvParameters);
 static void webTask(void* pvParameters);
@@ -66,6 +69,10 @@ static const char* gameStateToStr(const GameState state) {
 }
 
 void setup() {
+    // Hold SN74AHCT125N level-shifter outputs High-Z (~OE is active-low) until LedDriver::init()
+    pinMode(LED_DATA_EN_PIN, OUTPUT);
+    digitalWrite(LED_DATA_EN_PIN, HIGH);
+
     delay(500);
     Serial.setTxBufferSize(4096);
     // HWCDC.cpp underflows tries-- when timeout is 0
@@ -115,6 +122,8 @@ void setup() {
     }
 #endif
 
+    inputReadySem = xSemaphoreCreateBinaryStatic(&inputReadySemBuf);
+
     BaseType_t ret;
 
     ret = xTaskCreatePinnedToCore(inputTask, "Input Task", 4096, nullptr, 4, nullptr, 1);
@@ -152,8 +161,11 @@ static void inputTask(void* pvParameters) {
     WebLog.print("[TASK] Input Task running on Core 1\n");
     static IoExpander expanders(NUM_IO_EXPANDER, IO_EXPANDER_ADDRESSES, IO_EXPANDER_IRQ_PINS);
 
-    if (!expanders.init()) {
+    if (!expanders.init(sensorState, NUM_FIELDS)) {
         heartbeat.setError();
+    }
+    if (inputReadySem != nullptr) {
+        xSemaphoreGive(inputReadySem);
     }
 
 #if CWALL_ENABLE_TWDT
@@ -168,10 +180,13 @@ static void inputTask(void* pvParameters) {
             WebLog.print("[ERROR] IO-Expander read fault, initiating bus recovery\n");
             if (expanders.resetAndReinit()) {
                 WebLog.print("[IO-EXPANDER] Expanders reset and re-initialized\n");
+                heartbeat.clearError();
             } else {
                 WebLog.print("[ERROR] Failed to restore expanders after reset\n");
                 heartbeat.setError();
             }
+        } else if (heartbeat.getError() && expanders.areAllInitialized()) {
+            heartbeat.clearError();
         }
 
 #if CWALL_ENABLE_TWDT
@@ -186,6 +201,9 @@ static void inputTask(void* pvParameters) {
  */
 static void gameTask(void* pvParameters) {
     WebLog.print("[TASK] Game Task running on Core 1 \n");
+    if (inputReadySem != nullptr) {
+        xSemaphoreTake(inputReadySem, pdMS_TO_TICKS(500));
+    }
     gameInstance.init();
 
 #if CWALL_ENABLE_TWDT

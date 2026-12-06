@@ -140,13 +140,13 @@ Ziel: 100 % Einhaltung der Zero-Allocation-Regel in Echtzeit-Tasks, Freigabe von
 
 Ziel: Deterministischer Hardware-Start nach jedem Reset, Schutz vor EMI-Störimpulsen auf 5V/60A-Leitungen und Vermeidung unnötiger DMA-/Interrupt-Sperr-Zyklen.
 
-- [ ] **7.1 Deterministischer MCP23018-Boot-Reset, Dauer-Recovery & Sensor-Entprellung (Debouncing)**
+- [x] **7.1 Deterministischer MCP23018-Boot-Reset, Dauer-Recovery & Sensor-Entprellung (Debouncing)**
   - Problem:
     1. `IO_EXPANDER_RESET_PIN` (`GPIO 12`) wird beim regulären Booten nie als `OUTPUT` initialisiert (nur im Fehlerfall in `resetAndReinit()`), sodass die MCP23018 nach einem ESP32-Soft-Reset im alten Zustand verbleiben oder `GPIO 12` kurz floatet.
     2. `MCP23018::init()` ruft bei jedem Re-Init `attachInterruptArg()` ohne vorheriges `detachInterrupt()` auf; nach 10 schnellen Fehlversuchen (< 100 ms bei Wackelkontakt/ESD) gibt `hasExhaustedAttempts()` den Expander dauerhaft bis zum nächsten Strom-Reset auf.
     3. Weder die 31 Expander-Kanäle noch der diskrete `SENSOR_16_OVERRIDE_PIN` (`GPIO 18`) besitzen eine Entprellung / Spike-Filterung gegen Kontaktprellen oder kapazitives Übersprechen der 512 schaltenden WS2812B-LEDs.
   - Maßnahme: Aktiven Hardware-Reset-Puls bereits beim Systemstart in `IO_Expander::init()` ausführen, `detachInterrupt()` vor Neu-Registrierung aufrufen, periodischen Langzeit-Recovery-Versuch (z. B. alle 5 s mit Backoff statt permanentem Aufgeben) erlauben, Initialzustand vor Start der `gameTask` einlesen und eine schnelle Entprell-/Spike-Filterung (z. B. 2 konsistente Samples / kurze Release-Haltezeit) ergänzen.
-- [ ] **7.2 Frame-Delta-Prüfung in `LED_Driver` & blendfreies Schalten von `LED_DATA_EN_PIN`**
+- [x] **7.2 Frame-Delta-Prüfung in `LED_Driver` & blendfreies Schalten von `LED_DATA_EN_PIN`**
   - Problem:
     1. `LED_Driver::commitFrame()` setzt alle 10 ms bedingungslos `needs_refresh = true`, obwohl sich das Bild in `IDLE`, `COOLDOWN` und zwischen Treffern in `PLAYING` über Hunderte Millisekunden nicht ändert. Dadurch feuert `ledTask` permanent 62-mal pro Sekunde `FastLED.show()` **inklusive `ws2812Write(HEARTBEAT_LED_PIN, ...)` (welches während des Bitbangings die CPU-Interrupts sperrt und Wi-Fi-/ISR-Jitter erhöht)**.
     2. `LED_DATA_EN_PIN` (`GPIO 2`) wird erst spät in `ledTask` nach `FastLED.add()` geschaltet, wodurch Boot-Glitches auf den Datenleitungen beim Einschalten als kurzes Aufblitzen der Wand sichtbar werden können.

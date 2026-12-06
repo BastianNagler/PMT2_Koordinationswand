@@ -13,22 +13,23 @@
 // Standard Color Definitions (24-bit 0x00RRGGBB)
 // ============================================================================
 
-inline constexpr uint32_t COLOR_RED     = 0x00FF0000;
-inline constexpr uint32_t COLOR_GREEN   = 0x0000FF00;
-inline constexpr uint32_t COLOR_BLUE    = 0x000000FF;
-inline constexpr uint32_t COLOR_YELLOW  = 0x00FFFF00;
-inline constexpr uint32_t COLOR_CYAN    = 0x0000FFFF;
+inline constexpr uint32_t COLOR_RED = 0x00FF0000;
+inline constexpr uint32_t COLOR_GREEN = 0x0000FF00;
+inline constexpr uint32_t COLOR_BLUE = 0x000000FF;
+inline constexpr uint32_t COLOR_YELLOW = 0x00FFFF00;
+inline constexpr uint32_t COLOR_CYAN = 0x0000FFFF;
 inline constexpr uint32_t COLOR_MAGENTA = 0x00FF00FF;
-inline constexpr uint32_t COLOR_ORANGE  = 0x00FFA500;
-inline constexpr uint32_t COLOR_PURPLE  = 0x00800080;
-inline constexpr uint32_t COLOR_WHITE   = 0x00FFFFFF;
-inline constexpr uint32_t COLOR_GRAY    = 0x00AAAAAA;
-inline constexpr uint32_t COLOR_OFF     = 0x00000000;
+inline constexpr uint32_t COLOR_ORANGE = 0x00FFA500;
+inline constexpr uint32_t COLOR_PURPLE = 0x00800080;
+inline constexpr uint32_t COLOR_WHITE = 0x00FFFFFF;
+inline constexpr uint32_t COLOR_GRAY = 0x00AAAAAA;
+inline constexpr uint32_t COLOR_OFF = 0x00000000;
 
 /**
  * Operational states of the cWall reaction game state machine.
  */
-enum GameState {
+enum GameState
+{
     IDLE,
     START_ANIM,
     PLAYING,
@@ -39,7 +40,8 @@ enum GameState {
 /**
  * Supported game play modes.
  */
-enum GameMode {
+enum GameMode
+{
     SINGLE_PLAYER,
     MULTI_PLAYER
 };
@@ -47,7 +49,8 @@ enum GameMode {
 /**
  * Configurable game settings adjustable via the web dashboard.
  */
-struct GameSettings {
+struct GameSettings
+{
     uint32_t gameDurationMs = DEFAULT_MATCH_DURATION_MS;
     bool autoStartEnabled = AUTO_START_GAME;
     uint32_t autoStartIntervalMs = AUTO_START_INTERVAL_MS;
@@ -61,7 +64,8 @@ struct GameSettings {
 /**
  * Active per-player hit shockwave animation state.
  */
-struct RippleState {
+struct RippleState
+{
     bool active = false;
     uint8_t origin = 0;
     uint32_t startTime = 0;
@@ -70,10 +74,11 @@ struct RippleState {
 /**
  * Core game engine orchestrating input sensing, match rules, and score tracking.
  */
-class GameLogic {
+class GameLogic
+{
 private:
-    const SensorState& sensors;
-    LedDriver& leds;
+    const SensorState &sensors;
+    LedDriver &leds;
     HighscoreManager highscoreManager;
 
     mutable std::mutex stateMutex;
@@ -116,11 +121,11 @@ public:
      * @param[in] sensorState Reference to the thread-safe sensor state container.
      * @param[in] ledDriver Reference to the hardware LED driver.
      */
-    GameLogic(const SensorState& sensorState, LedDriver& ledDriver);
+    GameLogic(const SensorState &sensorState, LedDriver &ledDriver);
 
     ~GameLogic() = default;
-    GameLogic(const GameLogic&) = delete;
-    GameLogic& operator=(const GameLogic&) = delete;
+    GameLogic(const GameLogic &) = delete;
+    GameLogic &operator=(const GameLogic &) = delete;
 
     /**
      * Initializes highscore records and prepares the game state.
@@ -202,7 +207,7 @@ public:
      * @param[in] newName Null-terminated player name string.
      * @param[in] isDefaultTime Target table identifier.
      */
-    void updateHighscoreName(const int index, const char* const newName, const bool isDefaultTime);
+    void updateHighscoreName(const int index, const char *const newName, const bool isDefaultTime);
 
     /**
      * Validates and applies a new game duration setting.

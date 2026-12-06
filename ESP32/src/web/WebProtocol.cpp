@@ -8,27 +8,33 @@
 
 #include "config.h"
 
-static String formatHexColor(const uint32_t color) {
+static String formatHexColor(const uint32_t color)
+{
     char buf[10];
     snprintf(buf, sizeof(buf), "#%06lX", static_cast<unsigned long>(color & 0xFFFFFF));
     return String(buf);
 }
 
-static uint32_t parseHexColor(const char* const hexStr) {
-    if (hexStr == nullptr) {
+static uint32_t parseHexColor(const char *const hexStr)
+{
+    if (hexStr == nullptr)
+    {
         return 0;
     }
-    const char* ptr = hexStr;
-    if (ptr[0] == '#') {
+    const char *ptr = hexStr;
+    if (ptr[0] == '#')
+    {
         ptr++;
     }
-    if (strlen(ptr) < 6) {
+    if (strlen(ptr) < 6)
+    {
         return 0;
     }
     return static_cast<uint32_t>(strtoul(ptr, nullptr, 16));
 }
 
-String WebProtocol::buildScoreJson(const uint8_t scoreP1, const uint8_t scoreP2) {
+String WebProtocol::buildScoreJson(const uint8_t scoreP1, const uint8_t scoreP2)
+{
     JsonDocument doc;
     doc["action"] = "update counter";
     doc["scoreP1"] = scoreP1;
@@ -40,7 +46,8 @@ String WebProtocol::buildScoreJson(const uint8_t scoreP1, const uint8_t scoreP2)
     return output;
 }
 
-String WebProtocol::buildGameStartJson(const GameMode mode, const uint32_t durationMs) {
+String WebProtocol::buildGameStartJson(const GameMode mode, const uint32_t durationMs)
+{
     JsonDocument doc;
     doc["action"] = "start game";
     doc["mode"] = (mode == SINGLE_PLAYER) ? "single" : "multi";
@@ -51,7 +58,8 @@ String WebProtocol::buildGameStartJson(const GameMode mode, const uint32_t durat
     return output;
 }
 
-String WebProtocol::buildGameOverJson(const GameLogic& game) {
+String WebProtocol::buildGameOverJson(const GameLogic &game)
+{
     const bool isDefaultTime = (game.getGameDurationMs() == DEFAULT_MATCH_DURATION_MS);
     JsonDocument doc;
     doc["action"] = "end of game";
@@ -61,7 +69,8 @@ String WebProtocol::buildGameOverJson(const GameLogic& game) {
 
     const std::array<HighscoreEntry, NUM_HIGHSCORES> highscores = game.getHighscoresCopy(isDefaultTime);
     JsonArray hsArray = doc["highscoreList"].to<JsonArray>();
-    for (size_t i = 0; i < NUM_HIGHSCORES; ++i) {
+    for (size_t i = 0; i < NUM_HIGHSCORES; ++i)
+    {
         JsonObject player = hsArray.add<JsonObject>();
         player["playerName"] = highscores[i].name;
         player["counterValue"] = highscores[i].score;
@@ -72,7 +81,8 @@ String WebProtocol::buildGameOverJson(const GameLogic& game) {
     return output;
 }
 
-String WebProtocol::buildConfigJson(const GameSettings& settings) {
+String WebProtocol::buildConfigJson(const GameSettings &settings)
+{
     JsonDocument doc;
     doc["action"] = "config_data";
     doc["gameDurationMs"] = settings.gameDurationMs;
@@ -89,39 +99,51 @@ String WebProtocol::buildConfigJson(const GameSettings& settings) {
     return output;
 }
 
-WebCommandResult WebProtocol::handleCommand(const uint8_t* const data, const size_t len,
-                                            GameLogic& game, WebLogClass& webLog) {
+WebCommandResult WebProtocol::handleCommand(const uint8_t *const data, const size_t len,
+                                            GameLogic &game, WebLogClass &webLog)
+{
     WebCommandResult result;
     JsonDocument doc;
     const DeserializationError error = deserializeJson(doc, data, len);
 
-    if (error) {
+    if (error)
+    {
         webLog.print("[ERROR] Failed to deserialize WebSocket JSON packet\n");
         return result;
     }
 
-    const char* const action = doc["action"];
-    if (action == nullptr) {
+    const char *const action = doc["action"];
+    if (action == nullptr)
+    {
         return result;
     }
 
-    if (strcmp(action, "set name") == 0) {
-        const char* const newName = doc["playerName"];
+    if (strcmp(action, "set name") == 0)
+    {
+        const char *const newName = doc["playerName"];
         const int index = doc["index"];
         const bool isDefaultTime = (game.getGameDurationMs() == DEFAULT_MATCH_DURATION_MS);
         game.updateHighscoreName(index, newName, isDefaultTime);
         result.broadcastMessage = buildGameOverJson(game);
-    } else if (strcmp(action, "get_logs") == 0) {
+    }
+    else if (strcmp(action, "get_logs") == 0)
+    {
         result.subscribeLogs = true;
         result.directReply = webLog.getLogsJson();
-    } else if (strcmp(action, "get_config") == 0) {
+    }
+    else if (strcmp(action, "get_config") == 0)
+    {
         result.directReply = buildConfigJson(game.getSettings());
-    } else if (strcmp(action, "set_config") == 0) {
-        if (!doc["gameDurationMs"].isNull()) {
+    }
+    else if (strcmp(action, "set_config") == 0)
+    {
+        if (!doc["gameDurationMs"].isNull())
+        {
             game.applyNewDuration(doc["gameDurationMs"]);
         }
         GameSettings newSettings = game.getSettings();
-        if (!doc["autoStartEnabled"].isNull() || !doc["autoStartIntervalMs"].isNull()) {
+        if (!doc["autoStartEnabled"].isNull() || !doc["autoStartIntervalMs"].isNull())
+        {
             const bool autoEnabled = doc["autoStartEnabled"].isNull()
                                          ? newSettings.autoStartEnabled
                                          : doc["autoStartEnabled"].as<bool>();
@@ -130,29 +152,37 @@ WebCommandResult WebProtocol::handleCommand(const uint8_t* const data, const siz
                                               : doc["autoStartIntervalMs"].as<uint32_t>();
             game.setAutoStart(autoEnabled, autoInterval);
         }
-        if (!doc["colorStartAnim"].isNull()) {
+        if (!doc["colorStartAnim"].isNull())
+        {
             newSettings.colorStartAnim = parseHexColor(doc["colorStartAnim"]);
         }
-        if (!doc["colorP1"].isNull()) {
+        if (!doc["colorP1"].isNull())
+        {
             newSettings.colorP1 = parseHexColor(doc["colorP1"]);
         }
-        if (!doc["colorP2"].isNull()) {
+        if (!doc["colorP2"].isNull())
+        {
             newSettings.colorP2 = parseHexColor(doc["colorP2"]);
         }
-        if (!doc["colorP1Ripple"].isNull()) {
+        if (!doc["colorP1Ripple"].isNull())
+        {
             newSettings.colorP1Ripple = parseHexColor(doc["colorP1Ripple"]);
         }
-        if (!doc["colorP2Ripple"].isNull()) {
+        if (!doc["colorP2Ripple"].isNull())
+        {
             newSettings.colorP2Ripple = parseHexColor(doc["colorP2Ripple"]);
         }
         game.setColors(newSettings.colorStartAnim, newSettings.colorP1,
                        newSettings.colorP2, newSettings.colorP1Ripple,
                        newSettings.colorP2Ripple);
-        if (game.getGameState() == IDLE) {
+        if (game.getGameState() == IDLE)
+        {
             result.broadcastMessage = buildGameOverJson(game);
         }
         webLog.print("[WEB] Applied new configuration settings\n");
-    } else if (strcmp(action, "reset_highscore") == 0) {
+    }
+    else if (strcmp(action, "reset_highscore") == 0)
+    {
         game.reset60sHighscore();
         result.broadcastMessage = buildGameOverJson(game);
     }

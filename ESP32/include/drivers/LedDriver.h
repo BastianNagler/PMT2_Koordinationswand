@@ -6,15 +6,18 @@
 #include <mutex>
 #include "config.h"
 
+/** Periodic safety refresh interval in milliseconds to re-latch static WS2812B LED frames. */
+inline constexpr uint32_t LED_SAFETY_REFRESH_MS = 1000;
+
 /**
  * Driver managing WS2812B LED matrix across multiple parallel data pins.
  *
- * Implements decoupled double-buffering:
+ * Implements decoupled double-buffering with frame-delta detection:
  * - Back-buffer is updated by `gameTask` without locking.
- * - Calling `commitFrame()` transfers the complete back-buffer to the front-buffer
- *   under a sub-microsecond mutex lock, guaranteeing zero frame-tearing.
- * - `show()` transfers the front-buffer and transmits over WS2812 data pins without
- *   holding the mutex during the transmission, preventing any blocking of real-time loops.
+ * - Calling `commitFrame()` compares the back-buffer against the front-buffer via `memcmp`
+ *   and publishes changes under a sub-microsecond mutex lock.
+ * - `show()` transmits only when the frame changed, `force` is `true`, or the 1 Hz safety
+ *   refresh elapsed, while updating the bit-banged onboard LED only on `box0` color changes.
  *
  * Physical layout mapping:
  * Row 0: Fields 0..7
@@ -22,13 +25,17 @@
  * Row 2: Fields 16..23
  * Row 3: Fields 24..31
  */
-class LedDriver {
+class LedDriver
+{
 private:
     CRGB back_buffer[NUM_ROWS][NUM_COLUMNS];
     CRGB front_buffer[NUM_ROWS][NUM_COLUMNS];
     CRGB physical_frame_buffer[NUM_ROWS][NUM_COLUMNS][NUM_LEDS_PER_FIELD];
 
     volatile bool needs_refresh = true;
+    uint32_t lastShowMs = 0;
+    uint32_t lastBox0Color = 0;
+    bool box0Initialized = false;
     mutable std::mutex buffer_mutex;
 
     /**
@@ -41,16 +48,18 @@ private:
 public:
     LedDriver() = default;
     ~LedDriver() = default;
-    LedDriver(const LedDriver&) = delete;
-    LedDriver& operator=(const LedDriver&) = delete;
+    LedDriver(const LedDriver &) = delete;
+    LedDriver &operator=(const LedDriver &) = delete;
 
     /**
-     * Initializes FastLED strip controllers on parallel GPIO outputs.
+     * Initializes FastLED strip controllers, enables level-shifter outputs cleanly,
+     * and latches an initial black frame.
      */
     void init();
 
     /**
-     * Transmits the committed front frame buffer to physical LED strips.
+     * Transmits the committed front frame buffer to physical LED strips on frame changes
+     * or periodic safety refresh.
      *
      * @param[in] force When `true`, forces update even if buffer is unchanged.
      *
@@ -59,7 +68,7 @@ public:
     bool show(const bool force = false);
 
     /**
-     * Atomically publishes the active back-buffer to the front-buffer for rendering.
+     * Atomically publishes the active back-buffer to the front-buffer when changed.
      * Must be called at the conclusion of frame generation in `gameTask`.
      */
     void commitFrame();
