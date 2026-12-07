@@ -342,6 +342,11 @@ function handleModalBackdropClick(event) {
     }
 }
 
+function updateBrightnessLabel(percent) {
+    var el = document.getElementById('ledBrightnessValue');
+    if (el) el.textContent = String(percent);
+}
+
 function applyConfigToModal(cfg) {
     if (cfg.gameDurationMs) {
         document.getElementById('gameDurationMs').value = Math.round(cfg.gameDurationMs / 1000);
@@ -351,6 +356,12 @@ function applyConfigToModal(cfg) {
     }
     if (cfg.autoStartIntervalMs) {
         document.getElementById('autoStartIntervalSec').value = Math.round(cfg.autoStartIntervalMs / 1000);
+    }
+    if (cfg.brightness !== undefined) {
+        var percent = Math.max(10, Math.min(100, Math.round((cfg.brightness / 255) * 100)));
+        var slider = document.getElementById('ledBrightness');
+        if (slider) slider.value = String(percent);
+        updateBrightnessLabel(percent);
     }
     if (cfg.colorStartAnim) document.getElementById('colorStartAnim').value = cfg.colorStartAnim.toLowerCase();
     if (cfg.colorP1) document.getElementById('colorP1').value = cfg.colorP1.toLowerCase();
@@ -374,11 +385,15 @@ function saveConfig(event) {
         return;
     }
 
+    var brightnessPct = parseInt(document.getElementById('ledBrightness').value, 10) || 100;
+    var brightnessRaw = Math.max(25, Math.min(255, Math.round((brightnessPct / 100) * 255)));
+
     var config = {
         action: "set_config",
         gameDurationMs: parseInt(document.getElementById('gameDurationMs').value, 10) * 1000,
         autoStartEnabled: document.getElementById('autoStartEnabled').checked,
         autoStartIntervalMs: parseInt(document.getElementById('autoStartIntervalSec').value, 10) * 1000,
+        brightness: brightnessRaw,
         colorStartAnim: document.getElementById('colorStartAnim').value,
         colorP1: document.getElementById('colorP1').value,
         colorP2: document.getElementById('colorP2').value,
@@ -394,6 +409,13 @@ function saveConfig(event) {
         btn.classList.remove('success-state');
         text.innerText = 'Speichern';
     }, 1500);
+}
+
+function sendRemoteAction(action) {
+    if (websocket && websocket.readyState === WebSocket.OPEN) {
+        websocket.send(JSON.stringify({ action: action }));
+        closeSettingsModal();
+    }
 }
 
 function showResetConfirm() {

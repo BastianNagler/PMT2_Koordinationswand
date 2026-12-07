@@ -252,10 +252,10 @@ Ziel: Saubere Behandlung verbleibender Edge-Cases im Spielablauf, Schutz vor Feh
 - [x] **12.2 Synchroner Browser-Timer bei Reconnect während `START_ANIM`**
   - Problem: `WebInterface::sendStateToClient()` sendet bei `state == START_ANIM` bereits `"start game"` mit voller Spieldauer, wodurch der Browser-Countdown bis zu 2 s vor dem eigentlichen Spielstart anläuft.
   - Maßnahme: `"start game"` beim Reconnect erst ab `state == PLAYING` senden (während `START_ANIM` folgt ohnehin kurz darauf der synchrone Broadcast für alle Clients).
-- [ ] **12.3 Einstellbare LED-Helligkeit (`brightness`) im Einstellungs-Modal**
+- [x] **12.3 Einstellbare LED-Helligkeit (`brightness`) im Einstellungs-Modal**
   - Problem: `MAX_BRIGHTNESS = 255` ist fest eincompiliert — in dunklen Räumen zu grell und stromintensiv, bei Tageslicht dagegen nötig.
   - Maßnahme: Helligkeit (z. B. 10–100 %) in `GameSettings` / `SettingsManager` (NVS-persistent) aufnehmen, per Slider im Modal steuerbar machen und in `LedDriver` live anwenden (`FastLED.setBrightness()`).
-- [ ] **12.4 Remote-Start & Spielabbruch über das Web-UI**
+- [x] **12.4 Remote-Start & Spielabbruch über das Web-UI**
   - Ziel: Betreuer können Spiele direkt vom Tablet/Handy starten oder abbrechen — und Entwickler können das komplette Spiel ohne angeschlossene MCP23018-Hardware testen.
   - Maßnahme: WebSocket-Kommandos (`start_single`, `start_multi`, `abort_game`) in `WebProtocol` / `GameLogic` ergänzen und im Admin-/Steuerungsbereich des Web-UI einbinden.
 - [x] **12.5 Live-Verbindungsstatus-Anzeige (Online / Reconnecting) im Web-UI**

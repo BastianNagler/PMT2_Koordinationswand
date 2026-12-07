@@ -83,6 +83,7 @@ private:
     bool prevStart15 = true;
 
     void enterIdleState(const uint32_t currentTime);
+    void abortActiveGame(const uint32_t currentTime, const char *const source);
     void set_next_target(const uint8_t player);
     void handleIdleState(const uint32_t currentTime);
     void handleStartAnimState(const uint32_t currentTime);
@@ -236,4 +237,27 @@ public:
      */
     void setColors(const uint32_t startAnim, const uint32_t p1, const uint32_t p2,
                    const uint32_t p1Ripple, const uint32_t p2Ripple);
+
+    /**
+     * Validates, persists, and applies a new global LED brightness.
+     *
+     * @param[in] brightness Target brightness value (`MIN_BRIGHTNESS`..`MAX_BRIGHTNESS`).
+     */
+    void setBrightness(const uint8_t brightness);
+
+    /**
+     * Requests a remote game start if the state machine is currently `IDLE`.
+     *
+     * @param[in] mode Requested game mode (`SINGLE_PLAYER` or `MULTI_PLAYER`).
+     *
+     * @return `true` if match countdown started, `false` if busy.
+     */
+    bool requestStartGame(const GameMode mode);
+
+    /**
+     * Requests an immediate clean abort of an active match (`START_ANIM` or `PLAYING`).
+     *
+     * @return `true` if an active match was aborted, `false` otherwise.
+     */
+    bool requestAbortGame();
 };

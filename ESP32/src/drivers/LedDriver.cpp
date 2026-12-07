@@ -21,7 +21,11 @@ void LedDriver::init()
         FastLED.add(fl::TypedChannel<fl::Bus::FLEX_IO, fl::ClocklessChipset>::create(cfg));
     }
 
-    FastLED.setBrightness(MAX_BRIGHTNESS);
+    {
+        std::lock_guard<std::mutex> lock(buffer_mutex);
+        appliedBrightness = targetBrightness;
+    }
+    FastLED.setBrightness(appliedBrightness);
     FastLED.setMaxPowerInVoltsAndMilliamps(5, 60000);
     FastLED.clear();
 
@@ -35,19 +39,21 @@ void LedDriver::init()
     WebLog.printf("[LED] Matrix %ux%u (%u boxes, %u LEDs) | Pins=[%u,%u,%u,%u] EN=%u Brightness=%u MaxPower=5V/60000mA\n",
                   NUM_ROWS, NUM_COLUMNS, NUM_FIELDS, NUM_LEDS,
                   LED_DRIVER_0_PIN, LED_DRIVER_1_PIN, LED_DRIVER_2_PIN, LED_DRIVER_3_PIN,
-                  LED_DATA_EN_PIN, MAX_BRIGHTNESS);
+                  LED_DATA_EN_PIN, appliedBrightness);
 }
 
 bool LedDriver::show(const bool force)
 {
     CRGB render_buffer[NUM_ROWS][NUM_COLUMNS];
     bool should_render = false;
+    uint8_t brightnessToApply = appliedBrightness;
     const uint32_t now = millis();
     const bool safetyRefresh = (now - lastShowMs >= LED_SAFETY_REFRESH_MS);
 
     {
         std::lock_guard<std::mutex> lock(buffer_mutex);
-        if (needs_refresh || force || safetyRefresh)
+        brightnessToApply = targetBrightness;
+        if (needs_refresh || force || safetyRefresh || brightnessToApply != appliedBrightness)
         {
             memcpy(render_buffer, front_buffer, sizeof(render_buffer));
             needs_refresh = false;
@@ -57,12 +63,27 @@ bool LedDriver::show(const bool force)
 
     if (should_render)
     {
+        if (brightnessToApply != appliedBrightness)
+        {
+            FastLED.setBrightness(brightnessToApply);
+            appliedBrightness = brightnessToApply;
+        }
         expand(render_buffer);
         FastLED.show();
         lastShowMs = now;
         return true;
     }
     return false;
+}
+
+void LedDriver::setBrightness(const uint8_t brightness)
+{
+    std::lock_guard<std::mutex> lock(buffer_mutex);
+    if (targetBrightness != brightness)
+    {
+        targetBrightness = brightness;
+        needs_refresh = true;
+    }
 }
 
 void LedDriver::commitFrame()

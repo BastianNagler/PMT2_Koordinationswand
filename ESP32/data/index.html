@@ -100,6 +100,10 @@
                         <label for="autoStartIntervalSec">Auto-Start Pause (Sekunden)</label>
                         <input type="number" id="autoStartIntervalSec" min="5" max="600" step="1" value="60" required class="modal-number-input">
                     </div>
+                    <div class="modal-row">
+                        <label for="ledBrightness">LED Helligkeit (<span id="ledBrightnessValue">100</span>%)</label>
+                        <input type="range" id="ledBrightness" min="10" max="100" step="1" value="100" oninput="updateBrightnessLabel(this.value)" class="modal-range-input">
+                    </div>
                 </div>
 
                 <div class="modal-section">
@@ -130,6 +134,15 @@
                     <span id="saveBtnText">Speichern</span>
                 </button>
             </form>
+
+            <div class="modal-section">
+                <h3>Spielsteuerung</h3>
+                <div class="remote-control-actions">
+                    <button type="button" class="btn primary" onclick="sendRemoteAction('start_single')">Singleplayer starten</button>
+                    <button type="button" class="btn primary" onclick="sendRemoteAction('start_multi')">Multiplayer starten</button>
+                </div>
+                <button type="button" class="btn secondary modal-full-btn" style="margin-top: 8px;" onclick="sendRemoteAction('abort_game')">Spiel abbrechen</button>
+            </div>
 
             <div class="modal-section modal-danger-zone">
                 <h3>Gefahrenzone</h3>

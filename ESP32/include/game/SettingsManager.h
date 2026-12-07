@@ -33,6 +33,7 @@ struct GameSettings
     uint32_t colorP2 = COLOR_BLUE;
     uint32_t colorP1Ripple = 0x00808080;
     uint32_t colorP2Ripple = 0x00808080;
+    uint8_t brightness = MAX_BRIGHTNESS;
 };
 
 /**
@@ -93,6 +94,15 @@ public:
      */
     void setColors(const uint32_t startAnim, const uint32_t p1, const uint32_t p2,
                    const uint32_t p1Ripple, const uint32_t p2Ripple);
+
+    /**
+     * Validates and updates global LED brightness.
+     *
+     * @param[in] brightness Target brightness value (`MIN_BRIGHTNESS`..`MAX_BRIGHTNESS`).
+     *
+     * @return `true` if `brightness` is within bounds, `false` if rejected.
+     */
+    bool setBrightness(const uint8_t brightness);
 
     /**
      * Writes modified settings to NVS if pending changes exist.

@@ -22,6 +22,9 @@ inline constexpr uint8_t NUM_COLUMNS = 8;
 /** Total number of sensor/LED boxes on the wall. */
 inline constexpr uint8_t NUM_FIELDS = NUM_ROWS * NUM_COLUMNS;
 
+/** Minimum configurable LED brightness level (~10%). */
+inline constexpr uint8_t MIN_BRIGHTNESS = 25;
+
 /** Maximum LED brightness level (0-255). */
 inline constexpr uint8_t MAX_BRIGHTNESS = 255;
 

@@ -34,6 +34,8 @@ private:
 
     volatile bool needs_refresh = true;
     uint32_t lastShowMs = 0;
+    uint8_t targetBrightness = MAX_BRIGHTNESS;
+    uint8_t appliedBrightness = MAX_BRIGHTNESS;
     mutable std::mutex buffer_mutex;
 
     /**
@@ -70,6 +72,13 @@ public:
      * Must be called at the conclusion of frame generation in `gameTask`.
      */
     void commitFrame();
+
+    /**
+     * Thread-safely updates target global FastLED brightness and flags a refresh.
+     *
+     * @param[in] brightness Target brightness value (`0`..`255`).
+     */
+    void setBrightness(const uint8_t brightness);
 
     /**
      * Clears all fields in the active back-buffer to black (`COLOR_OFF`).

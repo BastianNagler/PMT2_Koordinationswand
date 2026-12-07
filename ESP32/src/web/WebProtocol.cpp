@@ -94,6 +94,7 @@ String WebProtocol::buildConfigJson(const GameSettings &settings)
     doc["colorP2"] = formatHexColor(settings.colorP2);
     doc["colorP1Ripple"] = formatHexColor(settings.colorP1Ripple);
     doc["colorP2Ripple"] = formatHexColor(settings.colorP2Ripple);
+    doc["brightness"] = settings.brightness;
 
     String output;
     serializeJson(doc, output);
@@ -185,11 +186,31 @@ WebCommandResult WebProtocol::handleCommand(const uint8_t *const data, const siz
         game.setColors(newSettings.colorStartAnim, newSettings.colorP1,
                        newSettings.colorP2, newSettings.colorP1Ripple,
                        newSettings.colorP2Ripple);
+        if (doc["brightness"].is<int>())
+        {
+            const int rawBrightness = doc["brightness"].as<int>();
+            if (rawBrightness >= 0 && rawBrightness <= 255)
+            {
+                game.setBrightness(static_cast<uint8_t>(rawBrightness));
+            }
+        }
         if (game.getGameState() == IDLE)
         {
             result.broadcastMessage = buildGameOverJson(game);
         }
         webLog.print("[WEB] Applied new configuration settings\n");
+    }
+    else if (strcmp(action, "start_single") == 0)
+    {
+        game.requestStartGame(SINGLE_PLAYER);
+    }
+    else if (strcmp(action, "start_multi") == 0)
+    {
+        game.requestStartGame(MULTI_PLAYER);
+    }
+    else if (strcmp(action, "abort_game") == 0)
+    {
+        game.requestAbortGame();
     }
     else if (strcmp(action, "reset_highscore") == 0)
     {

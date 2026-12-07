@@ -9,6 +9,7 @@ void GameLogic::init()
 {
     std::lock_guard<std::mutex> lock(stateMutex);
     settingsManager.load();
+    leds.setBrightness(settingsManager.getCopy().brightness);
     highscoreManager.load();
     activeMatchDurationMs = settingsManager.getCopy().gameDurationMs;
     pendingDurationMs = 0;
@@ -42,6 +43,18 @@ void GameLogic::enterIdleState(const uint32_t currentTime)
                       : false;
     cooldownStartTime = currentTime;
     gameState = IDLE;
+}
+
+void GameLogic::abortActiveGame(const uint32_t currentTime, const char *const source)
+{
+    ripples = {};
+    targetP1 = INVALID_TARGET;
+    targetP2 = INVALID_TARGET;
+    scoreP1 = lastCompletedScoreP1;
+    scoreP2 = lastCompletedScoreP2;
+    currentMode = lastCompletedMode;
+    enterIdleState(currentTime);
+    WebLog.printf("[GAME] Game aborted (%s) -> IDLE\n", source);
 }
 
 void GameLogic::set_next_target(const uint8_t player)
@@ -97,14 +110,7 @@ void GameLogic::run(const uint32_t currentTime)
 
         if ((gameState == START_ANIM || gameState == PLAYING) && isGameAbortRequested())
         {
-            ripples = {};
-            targetP1 = INVALID_TARGET;
-            targetP2 = INVALID_TARGET;
-            scoreP1 = lastCompletedScoreP1;
-            scoreP2 = lastCompletedScoreP2;
-            currentMode = lastCompletedMode;
-            enterIdleState(currentTime);
-            WebLog.print("[GAME] Game aborted by user -> IDLE\n");
+            abortActiveGame(currentTime, "button combo");
         }
         else
         {
@@ -442,4 +448,47 @@ void GameLogic::setColors(const uint32_t startAnim, const uint32_t p1, const uin
                           const uint32_t p1Ripple, const uint32_t p2Ripple)
 {
     settingsManager.setColors(startAnim, p1, p2, p1Ripple, p2Ripple);
+}
+
+void GameLogic::setBrightness(const uint8_t brightness)
+{
+    if (settingsManager.setBrightness(brightness))
+    {
+        leds.setBrightness(brightness);
+    }
+}
+
+bool GameLogic::requestStartGame(const GameMode mode)
+{
+    std::lock_guard<std::mutex> lock(stateMutex);
+    if (gameState != IDLE)
+    {
+        WebLog.print("[GAME] Remote start ignored: state is not IDLE\n");
+        return false;
+    }
+
+    targetP1 = INVALID_TARGET;
+    targetP2 = INVALID_TARGET;
+    lastP1 = INVALID_TARGET;
+    lastP2 = INVALID_TARGET;
+    ripples = {};
+    activeMatchDurationMs = settingsManager.getCopy().gameDurationMs;
+    currentMode = mode;
+    startAnimStartTime = millis();
+    gameState = START_ANIM;
+    WebLog.printf("[GAME] Start %s (remote)\n",
+                  (mode == SINGLE_PLAYER) ? "Singleplayer" : "Multiplayer");
+    return true;
+}
+
+bool GameLogic::requestAbortGame()
+{
+    std::lock_guard<std::mutex> lock(stateMutex);
+    if (gameState != START_ANIM && gameState != PLAYING)
+    {
+        return false;
+    }
+
+    abortActiveGame(millis(), "web");
+    return true;
 }

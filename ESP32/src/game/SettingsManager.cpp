@@ -7,7 +7,7 @@
 static constexpr const char *NVS_SETTINGS_NAMESPACE = "cwall";
 static constexpr const char *NVS_SETTINGS_KEY = "settings";
 static constexpr uint32_t SETTINGS_MAGIC = 0x43574346UL;
-static constexpr uint16_t SETTINGS_VERSION = 1;
+static constexpr uint16_t SETTINGS_VERSION = 2;
 
 struct PersistedSettings
 {
@@ -22,7 +22,8 @@ struct PersistedSettings
     uint32_t colorP1Ripple;
     uint32_t colorP2Ripple;
     uint8_t autoStartEnabled;
-    uint8_t padding[3];
+    uint8_t brightness;
+    uint8_t padding[2];
     uint32_t crc32;
 };
 
@@ -57,11 +58,15 @@ void SettingsManager::load()
         return;
     }
 
+    const bool versionValid = (stored.version == 1) || (stored.version == SETTINGS_VERSION);
     const bool formatValid = (bytesRead == sizeof(stored)) &&
                              (stored.magic == SETTINGS_MAGIC) &&
-                             (stored.version == SETTINGS_VERSION) &&
+                             versionValid &&
                              (stored.crc32 == computeSettingsCrc(stored));
+    const bool brightnessValid = (stored.version == 1) ||
+                                 (stored.brightness >= MIN_BRIGHTNESS && stored.brightness <= MAX_BRIGHTNESS);
     const bool rangeValid = formatValid &&
+                            brightnessValid &&
                             (stored.gameDurationMs >= MIN_MATCH_DURATION_MS) &&
                             (stored.gameDurationMs <= MAX_MATCH_DURATION_MS) &&
                             (stored.autoStartIntervalMs >= MIN_MATCH_DURATION_MS) &&
@@ -81,6 +86,7 @@ void SettingsManager::load()
     settings.colorP2 = stored.colorP2 & 0x00FFFFFFUL;
     settings.colorP1Ripple = stored.colorP1Ripple & 0x00FFFFFFUL;
     settings.colorP2Ripple = stored.colorP2Ripple & 0x00FFFFFFUL;
+    settings.brightness = (stored.version == 1) ? MAX_BRIGHTNESS : stored.brightness;
 
     WebLog.print("[SETTINGS] Loaded persisted settings from NVS\n");
 }
@@ -160,6 +166,24 @@ void SettingsManager::setColors(const uint32_t startAnim, const uint32_t p1, con
                   static_cast<unsigned long>(cP2Ripple));
 }
 
+bool SettingsManager::setBrightness(const uint8_t brightness)
+{
+    if (brightness < MIN_BRIGHTNESS || brightness > MAX_BRIGHTNESS)
+    {
+        WebLog.printf("[ERROR] setBrightness: invalid brightness %u rejected\n", brightness);
+        return false;
+    }
+
+    std::lock_guard<std::recursive_mutex> lock(mtx);
+    if (settings.brightness != brightness)
+    {
+        settings.brightness = brightness;
+        dirty = true;
+    }
+    WebLog.printf("[SETTINGS] LED brightness set to %u/255\n", brightness);
+    return true;
+}
+
 void SettingsManager::flushIfDirty()
 {
     GameSettings snapshot{};
@@ -184,6 +208,7 @@ void SettingsManager::flushIfDirty()
     payload.colorP1Ripple = snapshot.colorP1Ripple & 0x00FFFFFFUL;
     payload.colorP2Ripple = snapshot.colorP2Ripple & 0x00FFFFFFUL;
     payload.autoStartEnabled = snapshot.autoStartEnabled ? 1 : 0;
+    payload.brightness = snapshot.brightness;
     payload.crc32 = computeSettingsCrc(payload);
 
     size_t written = 0;
