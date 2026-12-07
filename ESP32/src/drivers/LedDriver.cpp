@@ -86,6 +86,22 @@ void LedDriver::setBrightness(const uint8_t brightness)
     }
 }
 
+void LedDriver::copyFrontBuffer(std::array<uint32_t, NUM_FIELDS> &outColors) const
+{
+    std::lock_guard<std::mutex> lock(buffer_mutex);
+    for (uint8_t r = 0; r < NUM_ROWS; ++r)
+    {
+        for (uint8_t c = 0; c < NUM_COLUMNS; ++c)
+        {
+            const CRGB &px = front_buffer[r][c];
+            outColors[static_cast<size_t>(r) * NUM_COLUMNS + c] =
+                (static_cast<uint32_t>(px.r) << 16) |
+                (static_cast<uint32_t>(px.g) << 8) |
+                static_cast<uint32_t>(px.b);
+        }
+    }
+}
+
 void LedDriver::commitFrame()
 {
     std::lock_guard<std::mutex> lock(buffer_mutex);

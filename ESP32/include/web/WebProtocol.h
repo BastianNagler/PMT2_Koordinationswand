@@ -4,7 +4,10 @@
 #include <cstddef>
 #include <cstdint>
 
+#include "drivers/HeartbeatLed.h"
+#include "drivers/LedDriver.h"
 #include "game/GameLogic.h"
+#include "game/SensorState.h"
 #include "web/WebLog.h"
 
 /**
@@ -15,6 +18,7 @@ struct WebCommandResult
     String directReply;
     String broadcastMessage;
     bool subscribeLogs = false;
+    bool sendDiagSnapshot = false;
 };
 
 /**
@@ -64,16 +68,30 @@ public:
     static String buildConfigJson(const GameSettings &settings);
 
     /**
-     * Parses a JSON WebSocket command frame, applies mutations to `game`, and returns
-     * any direct or broadcast responses to transmit.
+     * Serializes the live 4x8 hardware diagnostic state (sensors, LED colors, game state, I2C error).
+     *
+     * @param[in] sensors Read-only reference to the shared sensor state container.
+     * @param[in] leds Read-only reference to the hardware LED driver.
+     * @param[in] game Read-only reference to the game state machine.
+     * @param[in] heartbeat Read-only reference to the system health indicator.
+     *
+     * @return Serialized JSON diagnostic payload string.
+     */
+    static String buildDiagStateJson(const SensorState &sensors, const LedDriver &leds,
+                                     const GameLogic &game, const HeartbeatLed &heartbeat);
+
+    /**
+     * Parses a JSON WebSocket command frame, applies mutations to `game` or virtual `sensors`,
+     * and returns any direct or broadcast responses to transmit.
      *
      * @param[in] data Raw UTF-8 JSON payload bytes.
      * @param[in] len Payload length in bytes.
      * @param[in,out] game Mutable reference to the game engine.
+     * @param[in,out] sensors Mutable reference to the sensor container for simulation commands.
      * @param[in,out] webLog Reference to the system logger for history export and status logs.
      *
      * @return `WebCommandResult` describing direct reply, broadcast payload, and subscription state.
      */
     static WebCommandResult handleCommand(const uint8_t *const data, const size_t len,
-                                          GameLogic &game, WebLogClass &webLog);
+                                          GameLogic &game, SensorState &sensors, WebLogClass &webLog);
 };

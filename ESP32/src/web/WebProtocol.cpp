@@ -101,8 +101,50 @@ String WebProtocol::buildConfigJson(const GameSettings &settings)
     return output;
 }
 
+String WebProtocol::buildDiagStateJson(const SensorState &sensors, const LedDriver &leds,
+                                       const GameLogic &game, const HeartbeatLed &heartbeat)
+{
+    static const char *const STATE_NAMES[] = {"IDLE", "START_ANIM", "PLAYING", "GAME_OVER", "COOLDOWN"};
+    const size_t stateIdx = static_cast<size_t>(game.getGameState());
+    const char *const stateName = (stateIdx < (sizeof(STATE_NAMES) / sizeof(STATE_NAMES[0])))
+                                      ? STATE_NAMES[stateIdx]
+                                      : "UNKNOWN";
+
+    std::array<uint32_t, NUM_FIELDS> ledColors{};
+    leds.copyFrontBuffer(ledColors);
+
+    char hwMask[NUM_FIELDS + 1]{};
+    char simMask[NUM_FIELDS + 1]{};
+    for (size_t i = 0; i < NUM_FIELDS; ++i)
+    {
+        hwMask[i] = sensors.isHardwarePressed(static_cast<uint8_t>(i)) ? '1' : '0';
+        simMask[i] = sensors.isVirtualPressed(static_cast<uint8_t>(i)) ? '1' : '0';
+    }
+    hwMask[NUM_FIELDS] = '\0';
+    simMask[NUM_FIELDS] = '\0';
+
+    JsonDocument doc;
+    doc["action"] = "diag_state";
+    doc["rows"] = NUM_ROWS;
+    doc["cols"] = NUM_COLUMNS;
+    doc["state"] = stateName;
+    doc["err"] = heartbeat.getError();
+    doc["hw"] = hwMask;
+    doc["sim"] = simMask;
+
+    JsonArray colorsArr = doc["colors"].to<JsonArray>();
+    for (size_t i = 0; i < NUM_FIELDS; ++i)
+    {
+        colorsArr.add(ledColors[i]);
+    }
+
+    String output;
+    serializeJson(doc, output);
+    return output;
+}
+
 WebCommandResult WebProtocol::handleCommand(const uint8_t *const data, const size_t len,
-                                            GameLogic &game, WebLogClass &webLog)
+                                            GameLogic &game, SensorState &sensors, WebLogClass &webLog)
 {
     WebCommandResult result;
     JsonDocument doc;
@@ -140,7 +182,26 @@ WebCommandResult WebProtocol::handleCommand(const uint8_t *const data, const siz
     else if (strcmp(action, "get_logs") == 0)
     {
         result.subscribeLogs = true;
+        result.sendDiagSnapshot = true;
         result.directReply = webLog.getLogsJson();
+    }
+    else if (strcmp(action, "sim_sensor") == 0)
+    {
+        if (doc["field"].is<int>() && doc["pressed"].is<bool>())
+        {
+            const int field = doc["field"].as<int>();
+            const bool pressed = doc["pressed"].as<bool>();
+            if (field >= 0 && field < static_cast<int>(NUM_FIELDS))
+            {
+                sensors.setVirtualPressed(static_cast<uint8_t>(field), pressed);
+                result.sendDiagSnapshot = true;
+            }
+        }
+    }
+    else if (strcmp(action, "sim_clear") == 0)
+    {
+        sensors.clearVirtual();
+        result.sendDiagSnapshot = true;
     }
     else if (strcmp(action, "get_config") == 0)
     {

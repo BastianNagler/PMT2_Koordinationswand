@@ -47,8 +47,10 @@ static void sendFileNoCache(AsyncWebServerRequest *const request, const char *co
     request->send(response);
 }
 
-WebInterface::WebInterface(GameLogic &gameLogic, WebLogClass &log)
-    : game(gameLogic), webLog(log), server(80), ws("/ws") {}
+WebInterface::WebInterface(GameLogic &gameLogic, SensorState &sensorState, const LedDriver &ledDriver,
+                           const HeartbeatLed &heartbeatLed, WebLogClass &log)
+    : game(gameLogic), sensors(sensorState), leds(ledDriver), heartbeat(heartbeatLed),
+      webLog(log), server(80), ws("/ws") {}
 
 WebInterface::ClientMeta *WebInterface::getClientMetaUnsafe(const uint32_t clientId)
 {
@@ -90,17 +92,26 @@ void WebInterface::registerClient(const uint32_t clientId)
 
 void WebInterface::unregisterClient(const uint32_t clientId)
 {
-    std::lock_guard<std::recursive_mutex> lock(wsMutex);
-    for (auto &entry : activeClients)
+    bool anyLogSubscribers = false;
     {
-        if (entry.id == clientId)
+        std::lock_guard<std::recursive_mutex> lock(wsMutex);
+        for (auto &entry : activeClients)
         {
-            entry.id = 0;
-            entry.lastSeenMs = 0;
-            entry.isLogSubscriber = false;
-            entry.needsInitialState = false;
-            return;
+            if (entry.id == clientId)
+            {
+                entry.id = 0;
+                entry.lastSeenMs = 0;
+                entry.isLogSubscriber = false;
+                entry.needsInitialState = false;
+                break;
+            }
         }
+        anyLogSubscribers = hasLogSubscriber();
+    }
+
+    if (!anyLogSubscribers)
+    {
+        sensors.clearVirtual();
     }
 }
 
@@ -130,6 +141,19 @@ bool WebInterface::isLogSubscriber(const uint32_t clientId) const
     for (const auto &entry : activeClients)
     {
         if (entry.id == clientId && entry.isLogSubscriber)
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
+bool WebInterface::hasLogSubscriber() const
+{
+    std::lock_guard<std::recursive_mutex> lock(wsMutex);
+    for (const auto &entry : activeClients)
+    {
+        if (entry.id != 0 && entry.isLogSubscriber)
         {
             return true;
         }
@@ -265,24 +289,88 @@ void WebInterface::processPendingCommands()
     while (dequeueCommand(cmd))
     {
         const WebCommandResult result = WebProtocol::handleCommand(
-            reinterpret_cast<const uint8_t *>(cmd.payload.data()), cmd.len, game, webLog);
+            reinterpret_cast<const uint8_t *>(cmd.payload.data()), cmd.len, game, sensors, webLog);
+
+        String diagSnapshot;
+        if (result.sendDiagSnapshot)
+        {
+            diagSnapshot = WebProtocol::buildDiagStateJson(sensors, leds, game, heartbeat);
+        }
 
         std::lock_guard<std::recursive_mutex> lock(wsMutex);
         if (result.subscribeLogs)
         {
             setLogSubscription(cmd.clientId, true);
         }
-        if (!result.directReply.isEmpty())
+        if (!result.directReply.isEmpty() || !diagSnapshot.isEmpty())
         {
             AsyncWebSocketClient *const client = ws.client(cmd.clientId);
             if (client != nullptr)
             {
-                client->text(result.directReply);
+                if (!result.directReply.isEmpty())
+                {
+                    client->text(result.directReply);
+                }
+                if (!diagSnapshot.isEmpty())
+                {
+                    client->text(diagSnapshot);
+                }
             }
         }
         if (!result.broadcastMessage.isEmpty() && ws.count() > 0)
         {
             ws.textAll(result.broadcastMessage);
+        }
+    }
+}
+
+void WebInterface::sendDiagStateToSubscribers(const bool force)
+{
+    if (!hasLogSubscriber())
+    {
+        diagStateInitialized = false;
+        return;
+    }
+
+    std::array<uint32_t, NUM_FIELDS> curColors{};
+    std::array<bool, NUM_FIELDS> curHw{};
+    std::array<bool, NUM_FIELDS> curSim{};
+    leds.copyFrontBuffer(curColors);
+    for (size_t i = 0; i < NUM_FIELDS; ++i)
+    {
+        curHw[i] = sensors.isHardwarePressed(static_cast<uint8_t>(i));
+        curSim[i] = sensors.isVirtualPressed(static_cast<uint8_t>(i));
+    }
+    const GameState curState = game.getGameState();
+    const bool curErr = heartbeat.getError();
+
+    const bool changed = !diagStateInitialized ||
+                         (curState != lastDiagGameState) ||
+                         (curErr != lastDiagErr) ||
+                         (curColors != lastDiagColors) ||
+                         (curHw != lastDiagHw) ||
+                         (curSim != lastDiagSim);
+
+    if (!force && !changed)
+    {
+        return;
+    }
+
+    lastDiagColors = curColors;
+    lastDiagHw = curHw;
+    lastDiagSim = curSim;
+    lastDiagGameState = curState;
+    lastDiagErr = curErr;
+    diagStateInitialized = true;
+
+    const String payload = WebProtocol::buildDiagStateJson(sensors, leds, game, heartbeat);
+    std::lock_guard<std::recursive_mutex> lock(wsMutex);
+    for (AsyncWebSocketClient &client : ws.getClients())
+    {
+        if (client.status() == WS_CONNECTED && client.queueLen() < MAX_CLIENT_QUEUE_LEN &&
+            isLogSubscriber(client.id()))
+        {
+            client.text(payload);
         }
     }
 }
@@ -595,4 +683,6 @@ void WebInterface::update()
         lastScoreP1 = scoreP1;
         lastScoreP2 = scoreP2;
     }
+
+    sendDiagStateToSubscribers(false);
 }

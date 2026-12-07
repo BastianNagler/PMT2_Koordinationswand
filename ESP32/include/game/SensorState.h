@@ -17,6 +17,7 @@ class SensorState
 {
 private:
     std::array<std::atomic<bool>, NUM_FIELDS> states;
+    std::array<std::atomic<bool>, NUM_FIELDS> virtualStates;
 
 public:
     SensorState();
@@ -33,13 +34,39 @@ public:
     void setPressed(const uint8_t index, const bool pressed);
 
     /**
-     * Atomically queries whether an individual sensor field is currently pressed.
+     * Updates the virtual (simulated) pressed state of a single sensor field.
+     *
+     * @param[in] index Linear field index (0..NUM_FIELDS-1).
+     * @param[in] pressed `true` if virtually pressed, `false` otherwise.
+     */
+    void setVirtualPressed(const uint8_t index, const bool pressed);
+
+    /**
+     * Atomically queries whether an individual sensor field is pressed (hardware OR virtual).
      *
      * @param[in] index Linear field index (0..NUM_FIELDS-1).
      *
      * @return `true` if pressed, `false` if released or index out of range.
      */
     bool isPressed(const uint8_t index) const;
+
+    /**
+     * Atomically queries only the physical hardware pressed state of a sensor field.
+     *
+     * @param[in] index Linear field index (0..NUM_FIELDS-1).
+     *
+     * @return `true` if hardware input is pressed, `false` otherwise.
+     */
+    bool isHardwarePressed(const uint8_t index) const;
+
+    /**
+     * Atomically queries whether an individual sensor field is virtually simulated as pressed.
+     *
+     * @param[in] index Linear field index (0..NUM_FIELDS-1).
+     *
+     * @return `true` if virtually pressed, `false` otherwise.
+     */
+    bool isVirtualPressed(const uint8_t index) const;
 
     /**
      * Checks if all sensor fields in the given array are simultaneously pressed.
@@ -52,7 +79,12 @@ public:
     bool areAllPressed(const uint8_t *const indices, const size_t count) const;
 
     /**
-     * Resets all sensor states to unpressed (`false`).
+     * Resets all hardware and virtual sensor states to unpressed (`false`).
      */
     void clear();
+
+    /**
+     * Releases all virtual (simulated) sensor states (`false`), leaving hardware states intact.
+     */
+    void clearVirtual();
 };

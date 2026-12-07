@@ -2,6 +2,7 @@
 
 #include <Arduino.h>
 #include <FastLED.h>
+#include <array>
 #include <cstdint>
 #include <mutex>
 #include "config.h"
@@ -79,6 +80,13 @@ public:
      * @param[in] brightness Target brightness value (`0`..`255`).
      */
     void setBrightness(const uint8_t brightness);
+
+    /**
+     * Thread-safely copies the committed logical field colors as 24-bit `0x00RRGGBB` values.
+     *
+     * @param[out] outColors Destination array receiving `NUM_FIELDS` packed RGB values.
+     */
+    void copyFrontBuffer(std::array<uint32_t, NUM_FIELDS> &outColors) const;
 
     /**
      * Clears all fields in the active back-buffer to black (`COLOR_OFF`).

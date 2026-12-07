@@ -268,7 +268,7 @@ Ziel: Saubere Behandlung verbleibender Edge-Cases im Spielablauf, Schutz vor Feh
 
 Ziel: Schnelle Fehlersuche direkt an der aufgebauten Wand, kabellose Updates im verbauten Zustand und einheitlicher Code-Stil.
 
-- [ ] **13.1 Hardware- & Sensor-Diagnoseansicht (4×8 Live-Grid & LED-Einzeltest)**
+- [x] **13.1 Hardware- & Sensor-Diagnoseansicht (4×8 Live-Grid & LED-Einzeltest)**
   - Problem: Klemmende Taster, Verdrahtungsfehler oder I2C-/Expander-Ausfälle sind bisher nur alle 5 s als Hex-Maske (`Sensors=0x...`) im Text-Log erkennbar.
   - Maßnahme: Kompakte 4×8-Live-Matrix im Web-UI (z. B. im Diagnose-/Log-Bereich), die gedrückte/klemmende Felder und den Expander-Status (`Err=0/1`) grafisch anzeigt.
   - Im selben Fenster sollte man die Felder drücken können um das Testen ohne Hardware zu simulieren.

@@ -274,7 +274,7 @@ static void gameTask(void *pvParameters)
 static void webTask(void *pvParameters)
 {
     WebLog.print("[TASK] Web Task running on Core 0\n");
-    static WebInterface webInterface(gameInstance, WebLog);
+    static WebInterface webInterface(gameInstance, sensorState, leds, heartbeat, WebLog);
     webInterface.init();
 
 #if CWALL_ENABLE_TWDT
