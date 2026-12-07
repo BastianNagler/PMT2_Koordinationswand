@@ -12,8 +12,36 @@ void GameLogic::init()
     highscoreManager.load();
     activeMatchDurationMs = settingsManager.getCopy().gameDurationMs;
     pendingDurationMs = 0;
+    lastCompletedMode = SINGLE_PLAYER;
+    lastCompletedScoreP1 = 0;
+    lastCompletedScoreP2 = 0;
     hasPlayedGame = false;
     cooldownStartTime = millis();
+}
+
+void GameLogic::enterIdleState(const uint32_t currentTime)
+{
+    if (pendingDurationMs != 0)
+    {
+        if (pendingDurationMs != DEFAULT_MATCH_DURATION_MS)
+        {
+            highscoreManager.clearDynamicHighscores();
+        }
+        WebLog.printf("[GAME] Applied queued game duration: %u ms for next match\n",
+                      pendingDurationMs);
+        pendingDurationMs = 0;
+    }
+
+    activeMatchDurationMs = settingsManager.getCopy().gameDurationMs;
+    prevStart0 = sensors.isPressed(START_BUTTON_SINGLE);
+    prevStart7 = (NUM_FIELDS > START_BUTTON_MULTI_PRIMARY)
+                     ? sensors.isPressed(START_BUTTON_MULTI_PRIMARY)
+                     : false;
+    prevStart15 = (NUM_FIELDS > START_BUTTON_MULTI_SECONDARY)
+                      ? sensors.isPressed(START_BUTTON_MULTI_SECONDARY)
+                      : false;
+    cooldownStartTime = currentTime;
+    gameState = IDLE;
 }
 
 void GameLogic::set_next_target(const uint8_t player)
@@ -69,33 +97,41 @@ void GameLogic::run(const uint32_t currentTime)
 
         if ((gameState == START_ANIM || gameState == PLAYING) && isGameAbortRequested())
         {
-            WebLog.print("[GAME] Game aborted by user\n");
             ripples = {};
-            gameState = GAME_OVER;
+            targetP1 = INVALID_TARGET;
+            targetP2 = INVALID_TARGET;
+            scoreP1 = lastCompletedScoreP1;
+            scoreP2 = lastCompletedScoreP2;
+            currentMode = lastCompletedMode;
+            enterIdleState(currentTime);
+            WebLog.print("[GAME] Game aborted by user -> IDLE\n");
         }
-        else if (gameState == PLAYING && (currentTime - gameStartTime >= activeMatchDurationMs))
+        else
         {
-            ripples = {};
-            gameState = GAME_OVER;
-        }
+            if (gameState == PLAYING && (currentTime - gameStartTime >= activeMatchDurationMs))
+            {
+                ripples = {};
+                gameState = GAME_OVER;
+            }
 
-        switch (gameState)
-        {
-        case IDLE:
-            handleIdleState(currentTime);
-            break;
-        case START_ANIM:
-            handleStartAnimState(currentTime);
-            break;
-        case PLAYING:
-            handlePlayingState(currentTime);
-            break;
-        case GAME_OVER:
-            handleGameOverState(currentTime);
-            break;
-        case COOLDOWN:
-            handleCooldownState(currentTime);
-            break;
+            switch (gameState)
+            {
+            case IDLE:
+                handleIdleState(currentTime);
+                break;
+            case START_ANIM:
+                handleStartAnimState(currentTime);
+                break;
+            case PLAYING:
+                handlePlayingState(currentTime);
+                break;
+            case GAME_OVER:
+                handleGameOverState(currentTime);
+                break;
+            case COOLDOWN:
+                handleCooldownState(currentTime);
+                break;
+            }
         }
     }
 
@@ -138,8 +174,6 @@ void GameLogic::handleIdleState(const uint32_t currentTime)
 
     if (start0 || start7 || start15 || autoStart)
     {
-        scoreP1 = 0;
-        scoreP2 = 0;
         targetP1 = INVALID_TARGET;
         targetP2 = INVALID_TARGET;
         lastP1 = INVALID_TARGET;
@@ -182,6 +216,8 @@ void GameLogic::handleStartAnimState(const uint32_t currentTime)
         return;
     }
 
+    scoreP1 = 0;
+    scoreP2 = 0;
     ripples = {};
     for (uint8_t i = 0; i < NUM_FIELDS; ++i)
     {
@@ -259,6 +295,9 @@ void GameLogic::handleGameOverState(const uint32_t currentTime)
                       static_cast<unsigned int>(scoreP1), static_cast<unsigned int>(scoreP2));
     }
 
+    lastCompletedMode = currentMode;
+    lastCompletedScoreP1 = scoreP1;
+    lastCompletedScoreP2 = scoreP2;
     hasPlayedGame = true;
     cooldownStartTime = currentTime;
     gameState = COOLDOWN;
@@ -268,27 +307,7 @@ void GameLogic::handleCooldownState(const uint32_t currentTime)
 {
     if (currentTime - cooldownStartTime >= COOLDOWN_DURATION_MS)
     {
-
-        if (pendingDurationMs != 0)
-        {
-            if (pendingDurationMs != DEFAULT_MATCH_DURATION_MS)
-            {
-                highscoreManager.clearDynamicHighscores();
-            }
-            WebLog.printf("[GAME] Applied queued game duration: %u ms for next match\n",
-                          pendingDurationMs);
-            pendingDurationMs = 0;
-        }
-
-        activeMatchDurationMs = settingsManager.getCopy().gameDurationMs;
-        prevStart0 = sensors.isPressed(START_BUTTON_SINGLE);
-        prevStart7 = (NUM_FIELDS > START_BUTTON_MULTI_PRIMARY)
-                         ? sensors.isPressed(START_BUTTON_MULTI_PRIMARY)
-                         : false;
-        prevStart15 = (NUM_FIELDS > START_BUTTON_MULTI_SECONDARY)
-                          ? sensors.isPressed(START_BUTTON_MULTI_SECONDARY)
-                          : false;
-        gameState = IDLE;
+        enterIdleState(currentTime);
         WebLog.print("[GAME] Cooldown complete -> IDLE (ready: Box 0=Single, Box 7/15=Multi)\n");
     }
 }

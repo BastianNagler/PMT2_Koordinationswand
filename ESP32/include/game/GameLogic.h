@@ -59,12 +59,15 @@ private:
 
     GameState gameState = IDLE;
     GameMode currentMode = SINGLE_PLAYER;
+    GameMode lastCompletedMode = SINGLE_PLAYER;
     bool hasPlayedGame = false;
 
     static constexpr uint8_t INVALID_TARGET = NUM_FIELDS;
 
     uint16_t scoreP1 = 0;
     uint16_t scoreP2 = 0;
+    uint16_t lastCompletedScoreP1 = 0;
+    uint16_t lastCompletedScoreP2 = 0;
     uint8_t targetP1 = INVALID_TARGET;
     uint8_t targetP2 = INVALID_TARGET;
     uint8_t lastP1 = INVALID_TARGET;
@@ -79,6 +82,7 @@ private:
     bool prevStart7 = true;
     bool prevStart15 = true;
 
+    void enterIdleState(const uint32_t currentTime);
     void set_next_target(const uint8_t player);
     void handleIdleState(const uint32_t currentTime);
     void handleStartAnimState(const uint32_t currentTime);

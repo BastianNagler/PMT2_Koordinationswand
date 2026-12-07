@@ -246,7 +246,7 @@ Ziel: Visuell ansprechender Standby-Modus bei längerer Inaktivität, klares Zei
 
 Ziel: Saubere Behandlung verbleibender Edge-Cases im Spielablauf, Schutz vor Fehlbedienung im offenen WLAN und komfortable Steuerung über das Web-UI.
 
-- [ ] **12.1 Sauberer Spielabbruch (`Box 0+1+2+3`) ohne Highscore-Wertung & ohne 5-s-Cooldown**
+- [x] **12.1 Sauberer Spielabbruch (`Box 0+1+2+3`) ohne Highscore-Wertung & ohne 5-s-Cooldown**
   - Problem: In `GameLogic::run()` wechselt `isGameAbortRequested()` in `GAME_OVER`. Dadurch wird ein abgebrochenes Spiel (auch während `START_ANIM`) fälschlich in die Highscores eingetragen, setzt `hasPlayedGame = true` und blockiert 5 s im `COOLDOWN`.
   - Maßnahme: Bei Abbruch ohne Highscore-Eintrag direkt (oder nach kurzem rotem Bestätigungsblinken) mit synchronisierten `prevStart0/7/15` nach `IDLE` wechseln und Clients aktualisieren.
 - [ ] **12.2 Synchroner Browser-Timer bei Reconnect während `START_ANIM`**
