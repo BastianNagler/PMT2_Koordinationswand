@@ -32,11 +32,30 @@ function onload(event) {
     }
 }
 
+function setConnectionStatus(state) {
+    var badge = document.getElementById('wsStatusBadge');
+    var label = document.getElementById('wsStatusText');
+    if (!badge || !label) return;
+
+    badge.classList.remove('status-connected', 'status-connecting', 'status-reconnecting');
+    if (state === 'connected') {
+        badge.classList.add('status-connected');
+        label.textContent = 'Verbunden';
+    } else if (state === 'reconnecting') {
+        badge.classList.add('status-reconnecting');
+        label.textContent = 'Verbinde neu...';
+    } else {
+        badge.classList.add('status-connecting');
+        label.textContent = 'Verbinde...';
+    }
+}
+
 function initWebSocket() {
     if (reconnectTimer) {
         clearTimeout(reconnectTimer);
         reconnectTimer = null;
     }
+    setConnectionStatus('connecting');
     console.log('Verbinde mit WebSocket...');
     websocket = new WebSocket(gateway);
     websocket.onopen = onOpen;
@@ -47,6 +66,7 @@ function initWebSocket() {
 
 function onOpen(event) {
     console.log('Verbindung hergestellt');
+    setConnectionStatus('connected');
     var modal = document.getElementById('settingsModal');
     if (modal && modal.style.display !== 'none') {
         requestConfig();
@@ -55,6 +75,7 @@ function onOpen(event) {
 
 function onClose(event) {
     console.log('Verbindung getrennt. Versuche Neuverbindung...');
+    setConnectionStatus('reconnecting');
     if (!reconnectTimer) {
         reconnectTimer = setTimeout(initWebSocket, 2000);
     }
@@ -62,6 +83,7 @@ function onClose(event) {
 
 function onError(event) {
     console.error('WebSocket-Fehler');
+    setConnectionStatus('reconnecting');
     if (websocket) {
         websocket.close();
     }

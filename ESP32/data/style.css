@@ -270,6 +270,51 @@ input.box:focus {
     background-color: #111;
 }
 
+.status-badge {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 12px;
+    border-radius: 6px;
+    font-size: 13px;
+    font-weight: 700;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text);
+}
+
+.status-dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background-color: #f39c12;
+}
+
+.status-badge.status-connected .status-dot {
+    background-color: #2ecc71;
+}
+
+.status-badge.status-reconnecting .status-dot {
+    background-color: #e74c3c;
+}
+
+.modal-range-input {
+    width: 140px;
+    accent-color: #000;
+    cursor: pointer;
+}
+
+.remote-control-actions {
+    display: flex;
+    gap: 8px;
+}
+
+.remote-control-actions .btn {
+    flex: 1;
+    padding: 10px 12px;
+    font-size: 15px;
+}
+
 .modal-backdrop {
     position: fixed;
     inset: 0;

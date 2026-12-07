@@ -258,7 +258,7 @@ Ziel: Saubere Behandlung verbleibender Edge-Cases im Spielablauf, Schutz vor Feh
 - [ ] **12.4 Remote-Start & Spielabbruch über das Web-UI**
   - Ziel: Betreuer können Spiele direkt vom Tablet/Handy starten oder abbrechen — und Entwickler können das komplette Spiel ohne angeschlossene MCP23018-Hardware testen.
   - Maßnahme: WebSocket-Kommandos (`start_single`, `start_multi`, `abort_game`) in `WebProtocol` / `GameLogic` ergänzen und im Admin-/Steuerungsbereich des Web-UI einbinden.
-- [ ] **12.5 Live-Verbindungsstatus-Anzeige (Online / Reconnecting) im Web-UI**
+- [x] **12.5 Live-Verbindungsstatus-Anzeige (Online / Reconnecting) im Web-UI**
   - Problem: Bricht die WLAN-/WebSocket-Verbindung ab, wirkt die Seite eingefroren, da der Status nur in `console.log` erscheint.
   - Maßnahme: Kleinen Status-Indikator (grün = verbunden, orange/rot = verbindet neu…) im Header von `index.html` anzeigen.
 
