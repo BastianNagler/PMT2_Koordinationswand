@@ -18,6 +18,12 @@ void GameLogic::init()
     lastCompletedScoreP2 = 0;
     hasPlayedGame = false;
     cooldownStartTime = millis();
+    idleActivityTime = cooldownStartTime;
+    idleAnimActive = false;
+    for (uint8_t i = 0; i < NUM_FIELDS; ++i)
+    {
+        prevSensors[i] = sensors.isPressed(i);
+    }
 }
 
 void GameLogic::enterIdleState(const uint32_t currentTime)
@@ -34,14 +40,13 @@ void GameLogic::enterIdleState(const uint32_t currentTime)
     }
 
     activeMatchDurationMs = settingsManager.getCopy().gameDurationMs;
-    prevStart0 = sensors.isPressed(START_BUTTON_SINGLE);
-    prevStart7 = (NUM_FIELDS > START_BUTTON_MULTI_PRIMARY)
-                     ? sensors.isPressed(START_BUTTON_MULTI_PRIMARY)
-                     : false;
-    prevStart15 = (NUM_FIELDS > START_BUTTON_MULTI_SECONDARY)
-                      ? sensors.isPressed(START_BUTTON_MULTI_SECONDARY)
-                      : false;
+    for (uint8_t i = 0; i < NUM_FIELDS; ++i)
+    {
+        prevSensors[i] = sensors.isPressed(i);
+    }
     cooldownStartTime = currentTime;
+    idleActivityTime = currentTime;
+    idleAnimActive = false;
     gameState = IDLE;
 }
 
@@ -105,6 +110,7 @@ void GameLogic::set_next_target(const uint8_t player)
 
 void GameLogic::run(const uint32_t currentTime)
 {
+    uint32_t remainingTimeMs = 0;
     {
         std::lock_guard<std::mutex> lock(stateMutex);
 
@@ -139,6 +145,16 @@ void GameLogic::run(const uint32_t currentTime)
                 break;
             }
         }
+
+        if (gameState == PLAYING)
+        {
+            const uint32_t elapsed = currentTime - gameStartTime;
+            remainingTimeMs = (activeMatchDurationMs > elapsed) ? (activeMatchDurationMs - elapsed) : 0;
+        }
+        else
+        {
+            remainingTimeMs = activeMatchDurationMs;
+        }
     }
 
     const GameSettings renderSettings = settingsManager.getCopy();
@@ -151,6 +167,8 @@ void GameLogic::run(const uint32_t currentTime)
                                 targetP2,
                                 scoreP1,
                                 scoreP2,
+                                remainingTimeMs,
+                                idleAnimActive,
                                 ripples});
 
     leds.commitFrame();
@@ -158,28 +176,65 @@ void GameLogic::run(const uint32_t currentTime)
 
 void GameLogic::handleIdleState(const uint32_t currentTime)
 {
-    const bool pressed0 = sensors.isPressed(START_BUTTON_SINGLE);
-    const bool pressed7 = (NUM_FIELDS > START_BUTTON_MULTI_PRIMARY)
-                              ? sensors.isPressed(START_BUTTON_MULTI_PRIMARY)
-                              : false;
-    const bool pressed15 = (NUM_FIELDS > START_BUTTON_MULTI_SECONDARY)
-                               ? sensors.isPressed(START_BUTTON_MULTI_SECONDARY)
-                               : false;
+    bool anyRisingEdge = false;
+    bool start0 = false;
+    bool start7 = false;
+    bool start15 = false;
 
-    const bool start0 = pressed0 && !prevStart0;
-    const bool start7 = pressed7 && !prevStart7;
-    const bool start15 = pressed15 && !prevStart15;
+    for (uint8_t i = 0; i < NUM_FIELDS; ++i)
+    {
+        const bool pressed = sensors.isPressed(i);
+        const bool rising = pressed && !prevSensors[i];
+        prevSensors[i] = pressed;
 
-    prevStart0 = pressed0;
-    prevStart7 = pressed7;
-    prevStart15 = pressed15;
+        if (rising)
+        {
+            anyRisingEdge = true;
+            if (i == START_BUTTON_SINGLE)
+            {
+                start0 = true;
+            }
+            else if (i == START_BUTTON_MULTI_PRIMARY)
+            {
+                start7 = true;
+            }
+            else if (i == START_BUTTON_MULTI_SECONDARY)
+            {
+                start15 = true;
+            }
+        }
+    }
 
     const GameSettings currentSettings = settingsManager.getCopy();
     const bool autoStart = currentSettings.autoStartEnabled &&
                            (currentTime - cooldownStartTime >= currentSettings.autoStartIntervalMs);
 
+    if (idleAnimActive)
+    {
+        if (!currentSettings.idleAnimEnabled)
+        {
+            idleAnimActive = false;
+        }
+        else if (anyRisingEdge)
+        {
+            idleAnimActive = false;
+            idleActivityTime = currentTime;
+            WebLog.print("[GAME] Idle animation dismissed -> mode selection\n");
+            return;
+        }
+        else if (!autoStart)
+        {
+            return;
+        }
+        else
+        {
+            idleAnimActive = false;
+        }
+    }
+
     if (start0 || start7 || start15 || autoStart)
     {
+        idleAnimActive = false;
         targetP1 = INVALID_TARGET;
         targetP2 = INVALID_TARGET;
         lastP1 = INVALID_TARGET;
@@ -212,6 +267,16 @@ void GameLogic::handleIdleState(const uint32_t currentTime)
         startAnimStartTime = currentTime;
         gameState = START_ANIM;
     }
+    else if (anyRisingEdge)
+    {
+        idleActivityTime = currentTime;
+    }
+    else if (currentSettings.idleAnimEnabled &&
+             (currentTime - idleActivityTime >= currentSettings.idleAnimTimeoutMs))
+    {
+        idleAnimActive = true;
+        WebLog.print("[GAME] Inactivity timeout -> starting idle animation\n");
+    }
 }
 
 void GameLogic::handleStartAnimState(const uint32_t currentTime)
@@ -227,7 +292,7 @@ void GameLogic::handleStartAnimState(const uint32_t currentTime)
     ripples = {};
     for (uint8_t i = 0; i < NUM_FIELDS; ++i)
     {
-        prevPlayingSensors[i] = sensors.isPressed(i);
+        prevSensors[i] = sensors.isPressed(i);
     }
     gameStartTime = currentTime;
 
@@ -253,7 +318,7 @@ void GameLogic::handlePlayingState(const uint32_t currentTime)
         }
     }
 
-    if (targetP1 < NUM_FIELDS && sensors.isPressed(targetP1) && !prevPlayingSensors[targetP1])
+    if (targetP1 < NUM_FIELDS && sensors.isPressed(targetP1) && !prevSensors[targetP1])
     {
         const uint8_t hitBox = targetP1;
         if (scoreP1 < UINT16_MAX)
@@ -268,7 +333,7 @@ void GameLogic::handlePlayingState(const uint32_t currentTime)
     }
 
     if (currentMode == MULTI_PLAYER && targetP2 < NUM_FIELDS &&
-        sensors.isPressed(targetP2) && !prevPlayingSensors[targetP2])
+        sensors.isPressed(targetP2) && !prevSensors[targetP2])
     {
         const uint8_t hitBox = targetP2;
         if (scoreP2 < UINT16_MAX)
@@ -284,7 +349,7 @@ void GameLogic::handlePlayingState(const uint32_t currentTime)
 
     for (uint8_t i = 0; i < NUM_FIELDS; ++i)
     {
-        prevPlayingSensors[i] = sensors.isPressed(i);
+        prevSensors[i] = sensors.isPressed(i);
     }
 }
 
@@ -458,6 +523,25 @@ void GameLogic::setBrightness(const uint8_t brightness)
     }
 }
 
+void GameLogic::setIdleAnimation(const bool enabled, const uint32_t timeoutMs, const IdleAnimationStyle style)
+{
+    std::lock_guard<std::mutex> lock(stateMutex);
+    const bool wasEnabled = settingsManager.getCopy().idleAnimEnabled;
+    if (!settingsManager.setIdleAnimation(enabled, timeoutMs, style))
+    {
+        return;
+    }
+
+    if (!enabled && idleAnimActive)
+    {
+        idleAnimActive = false;
+    }
+    else if (enabled && !wasEnabled && gameState == IDLE)
+    {
+        idleActivityTime = millis();
+    }
+}
+
 bool GameLogic::requestStartGame(const GameMode mode)
 {
     std::lock_guard<std::mutex> lock(stateMutex);
@@ -467,6 +551,7 @@ bool GameLogic::requestStartGame(const GameMode mode)
         return false;
     }
 
+    idleAnimActive = false;
     targetP1 = INVALID_TARGET;
     targetP2 = INVALID_TARGET;
     lastP1 = INVALID_TARGET;

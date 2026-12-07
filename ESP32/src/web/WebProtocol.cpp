@@ -95,6 +95,9 @@ String WebProtocol::buildConfigJson(const GameSettings &settings)
     doc["colorP1Ripple"] = formatHexColor(settings.colorP1Ripple);
     doc["colorP2Ripple"] = formatHexColor(settings.colorP2Ripple);
     doc["brightness"] = settings.brightness;
+    doc["idleAnimEnabled"] = settings.idleAnimEnabled;
+    doc["idleAnimTimeoutMs"] = settings.idleAnimTimeoutMs;
+    doc["idleAnimStyle"] = (settings.idleAnimStyle == IDLE_ANIM_STARFIELD) ? "starfield" : "rainbow";
 
     String output;
     serializeJson(doc, output);
@@ -254,6 +257,29 @@ WebCommandResult WebProtocol::handleCommand(const uint8_t *const data, const siz
             {
                 game.setBrightness(static_cast<uint8_t>(rawBrightness));
             }
+        }
+        if (!doc["idleAnimEnabled"].isNull() || !doc["idleAnimTimeoutMs"].isNull() || !doc["idleAnimStyle"].isNull())
+        {
+            const bool idleEnabled = doc["idleAnimEnabled"].is<bool>()
+                                         ? doc["idleAnimEnabled"].as<bool>()
+                                         : newSettings.idleAnimEnabled;
+            const uint32_t idleTimeoutMs = doc["idleAnimTimeoutMs"].is<uint32_t>()
+                                               ? doc["idleAnimTimeoutMs"].as<uint32_t>()
+                                               : newSettings.idleAnimTimeoutMs;
+            IdleAnimationStyle idleStyle = newSettings.idleAnimStyle;
+            if (doc["idleAnimStyle"].is<const char *>())
+            {
+                const char *const styleStr = doc["idleAnimStyle"].as<const char *>();
+                if (strcmp(styleStr, "starfield") == 0)
+                {
+                    idleStyle = IDLE_ANIM_STARFIELD;
+                }
+                else if (strcmp(styleStr, "rainbow") == 0)
+                {
+                    idleStyle = IDLE_ANIM_RAINBOW;
+                }
+            }
+            game.setIdleAnimation(idleEnabled, idleTimeoutMs, idleStyle);
         }
         if (game.getGameState() == IDLE)
         {

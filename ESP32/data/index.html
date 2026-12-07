@@ -4,8 +4,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>cWall</title>
-    <link rel="stylesheet" href="style.css?v=4">
-    <script src="script.js?v=7"></script>
+    <link rel="stylesheet" href="style.css?v=5">
+    <script src="script.js?v=8"></script>
 </head>
 <body>
 
@@ -103,6 +103,25 @@
                     <div class="modal-row">
                         <label for="ledBrightness">LED Helligkeit (<span id="ledBrightnessValue">100</span>%)</label>
                         <input type="range" id="ledBrightness" min="10" max="100" step="1" value="100" oninput="updateBrightnessLabel(this.value)" class="modal-range-input">
+                    </div>
+                </div>
+
+                <div class="modal-section">
+                    <h3>Idle-Animation</h3>
+                    <div class="modal-row">
+                        <label for="idleAnimEnabled">Idle-Animation aktiv</label>
+                        <input type="checkbox" id="idleAnimEnabled" checked class="modal-checkbox">
+                    </div>
+                    <div class="modal-row">
+                        <label for="idleAnimTimeoutSec">Wartezeit (Sekunden)</label>
+                        <input type="number" id="idleAnimTimeoutSec" min="5" max="600" step="1" value="30" required class="modal-number-input">
+                    </div>
+                    <div class="modal-row">
+                        <label for="idleAnimStyle">Animation</label>
+                        <select id="idleAnimStyle" class="modal-select">
+                            <option value="rainbow">Regenbogen</option>
+                            <option value="starfield">Sternenhimmel</option>
+                        </select>
                     </div>
                 </div>
 

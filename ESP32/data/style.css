@@ -402,6 +402,18 @@ input.box:focus {
     background: #fff;
 }
 
+.modal-select {
+    min-width: 145px;
+    padding: 6px 10px;
+    border: 2px solid var(--border-dark);
+    border-radius: 8px;
+    font-size: 15px;
+    font-weight: 700;
+    font-family: inherit;
+    background: #fff;
+    cursor: pointer;
+}
+
 .modal-checkbox {
     width: 22px;
     height: 22px;

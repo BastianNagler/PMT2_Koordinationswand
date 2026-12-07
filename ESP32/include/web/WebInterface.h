@@ -22,7 +22,7 @@ class WebInterface
 {
 private:
     static constexpr size_t WS_CMD_QUEUE_SIZE = 8;
-    static constexpr size_t WS_CMD_MAX_PAYLOAD = 384;
+    static constexpr size_t WS_CMD_MAX_PAYLOAD = 512;
 
     struct ClientMeta
     {

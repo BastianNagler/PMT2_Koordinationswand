@@ -21,6 +21,15 @@ inline constexpr uint32_t COLOR_GRAY = 0x00AAAAAA;
 inline constexpr uint32_t COLOR_OFF = 0x00000000;
 
 /**
+ * Available standby animations played after inactivity in the `IDLE` state.
+ */
+enum IdleAnimationStyle : uint8_t
+{
+    IDLE_ANIM_RAINBOW = 0,
+    IDLE_ANIM_STARFIELD = 1
+};
+
+/**
  * Configurable game settings adjustable via the web dashboard.
  */
 struct GameSettings
@@ -34,6 +43,9 @@ struct GameSettings
     uint32_t colorP1Ripple = 0x00808080;
     uint32_t colorP2Ripple = 0x00808080;
     uint8_t brightness = MAX_BRIGHTNESS;
+    bool idleAnimEnabled = IDLE_ANIM_ENABLED;
+    uint32_t idleAnimTimeoutMs = IDLE_ANIM_TIMEOUT_MS;
+    IdleAnimationStyle idleAnimStyle = IDLE_ANIM_RAINBOW;
 };
 
 /**
@@ -103,6 +115,17 @@ public:
      * @return `true` if `brightness` is within bounds, `false` if rejected.
      */
     bool setBrightness(const uint8_t brightness);
+
+    /**
+     * Validates and updates standby idle animation settings.
+     *
+     * @param[in] enabled `true` to enable standby animation, `false` to disable.
+     * @param[in] timeoutMs Inactivity wait time before animation starts in milliseconds.
+     * @param[in] style Visual style (`IDLE_ANIM_RAINBOW` or `IDLE_ANIM_STARFIELD`).
+     *
+     * @return `true` if parameters are valid, `false` if rejected.
+     */
+    bool setIdleAnimation(const bool enabled, const uint32_t timeoutMs, const IdleAnimationStyle style);
 
     /**
      * Writes modified settings to NVS if pending changes exist.

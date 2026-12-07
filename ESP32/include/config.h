@@ -63,7 +63,7 @@ inline constexpr uint8_t LED_DATA_EN_PIN = 2;
 inline constexpr uint8_t HEARTBEAT_LED_PIN = 42;
 
 /** When true, automatically starts a single-player match after `AUTO_START_INTERVAL_MS` of wait time. */
-inline constexpr bool AUTO_START_GAME = true;
+inline constexpr bool AUTO_START_GAME = false;
 
 /** Wait duration in milliseconds between matches when `AUTO_START_GAME` is `true`. */
 inline constexpr uint32_t AUTO_START_INTERVAL_MS = 60000;
@@ -113,6 +113,15 @@ inline constexpr uint32_t COOLDOWN_DURATION_MS = 5000;
 
 /** Blink toggle interval in milliseconds for start buttons in `IDLE` state. */
 inline constexpr uint32_t IDLE_BLINK_INTERVAL_MS = 500;
+
+/** When true, the idle standby animation starts after `IDLE_ANIM_TIMEOUT_MS` of inactivity. */
+inline constexpr bool IDLE_ANIM_ENABLED = true;
+
+/** Inactivity duration in milliseconds in `IDLE` state before switching to the standby animation. */
+inline constexpr uint32_t IDLE_ANIM_TIMEOUT_MS = 10000;
+
+/** Duration before match end in milliseconds during which the active target pulses as a warning. */
+inline constexpr uint32_t ENDGAME_WARNING_MS = 3000;
 
 /** Per-row illumination step interval in milliseconds during match countdown. */
 inline constexpr uint32_t START_ANIM_ROW_INTERVAL_MS = 500;

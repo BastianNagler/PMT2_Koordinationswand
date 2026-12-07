@@ -19,6 +19,8 @@ struct RenderContext
     uint8_t targetP2;
     uint16_t scoreP1;
     uint16_t scoreP2;
+    uint32_t remainingTimeMs;
+    bool idleAnimActive;
     const std::array<RippleState, 2> &ripples;
 };
 
@@ -28,7 +30,8 @@ struct RenderContext
 class GameRenderer
 {
 private:
-    static void renderIdle(LedDriver &leds, const GameSettings &settings, const uint32_t currentTime);
+    static void renderIdle(LedDriver &leds, const GameSettings &settings,
+                           const uint32_t currentTime, const bool idleAnimActive);
     static void renderStartAnim(LedDriver &leds, const GameSettings &settings,
                                 const uint32_t currentTime, const uint32_t startAnimStartTime);
     static void renderPlaying(LedDriver &leds, const RenderContext &ctx);

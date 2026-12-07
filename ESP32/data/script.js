@@ -363,6 +363,15 @@ function applyConfigToModal(cfg) {
         if (slider) slider.value = String(percent);
         updateBrightnessLabel(percent);
     }
+    if (cfg.idleAnimEnabled !== undefined) {
+        document.getElementById('idleAnimEnabled').checked = Boolean(cfg.idleAnimEnabled);
+    }
+    if (cfg.idleAnimTimeoutMs) {
+        document.getElementById('idleAnimTimeoutSec').value = Math.round(cfg.idleAnimTimeoutMs / 1000);
+    }
+    if (cfg.idleAnimStyle) {
+        document.getElementById('idleAnimStyle').value = cfg.idleAnimStyle;
+    }
     if (cfg.colorStartAnim) document.getElementById('colorStartAnim').value = cfg.colorStartAnim.toLowerCase();
     if (cfg.colorP1) document.getElementById('colorP1').value = cfg.colorP1.toLowerCase();
     if (cfg.colorP2) document.getElementById('colorP2').value = cfg.colorP2.toLowerCase();
@@ -394,6 +403,9 @@ function saveConfig(event) {
         autoStartEnabled: document.getElementById('autoStartEnabled').checked,
         autoStartIntervalMs: parseInt(document.getElementById('autoStartIntervalSec').value, 10) * 1000,
         brightness: brightnessRaw,
+        idleAnimEnabled: document.getElementById('idleAnimEnabled').checked,
+        idleAnimTimeoutMs: parseInt(document.getElementById('idleAnimTimeoutSec').value, 10) * 1000,
+        idleAnimStyle: document.getElementById('idleAnimStyle').value,
         colorStartAnim: document.getElementById('colorStartAnim').value,
         colorP1: document.getElementById('colorP1').value,
         colorP2: document.getElementById('colorP2').value,

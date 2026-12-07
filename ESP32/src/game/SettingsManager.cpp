@@ -7,7 +7,7 @@
 static constexpr const char *NVS_SETTINGS_NAMESPACE = "cwall";
 static constexpr const char *NVS_SETTINGS_KEY = "settings";
 static constexpr uint32_t SETTINGS_MAGIC = 0x43574346UL;
-static constexpr uint16_t SETTINGS_VERSION = 2;
+static constexpr uint16_t SETTINGS_VERSION = 3;
 
 struct PersistedSettings
 {
@@ -23,7 +23,9 @@ struct PersistedSettings
     uint32_t colorP2Ripple;
     uint8_t autoStartEnabled;
     uint8_t brightness;
-    uint8_t padding[2];
+    uint8_t idleAnimEnabled;
+    uint8_t idleAnimStyle;
+    uint32_t idleAnimTimeoutMs;
     uint32_t crc32;
 };
 
@@ -58,15 +60,17 @@ void SettingsManager::load()
         return;
     }
 
-    const bool versionValid = (stored.version == 1) || (stored.version == SETTINGS_VERSION);
     const bool formatValid = (bytesRead == sizeof(stored)) &&
                              (stored.magic == SETTINGS_MAGIC) &&
-                             versionValid &&
+                             (stored.version == SETTINGS_VERSION) &&
                              (stored.crc32 == computeSettingsCrc(stored));
-    const bool brightnessValid = (stored.version == 1) ||
-                                 (stored.brightness >= MIN_BRIGHTNESS && stored.brightness <= MAX_BRIGHTNESS);
+    const bool idleValid = (stored.idleAnimTimeoutMs >= MIN_MATCH_DURATION_MS) &&
+                           (stored.idleAnimTimeoutMs <= MAX_MATCH_DURATION_MS) &&
+                           (stored.idleAnimStyle <= static_cast<uint8_t>(IDLE_ANIM_STARFIELD));
     const bool rangeValid = formatValid &&
-                            brightnessValid &&
+                            idleValid &&
+                            (stored.brightness >= MIN_BRIGHTNESS) &&
+                            (stored.brightness <= MAX_BRIGHTNESS) &&
                             (stored.gameDurationMs >= MIN_MATCH_DURATION_MS) &&
                             (stored.gameDurationMs <= MAX_MATCH_DURATION_MS) &&
                             (stored.autoStartIntervalMs >= MIN_MATCH_DURATION_MS) &&
@@ -86,7 +90,10 @@ void SettingsManager::load()
     settings.colorP2 = stored.colorP2 & 0x00FFFFFFUL;
     settings.colorP1Ripple = stored.colorP1Ripple & 0x00FFFFFFUL;
     settings.colorP2Ripple = stored.colorP2Ripple & 0x00FFFFFFUL;
-    settings.brightness = (stored.version == 1) ? MAX_BRIGHTNESS : stored.brightness;
+    settings.brightness = stored.brightness;
+    settings.idleAnimEnabled = (stored.idleAnimEnabled != 0);
+    settings.idleAnimTimeoutMs = stored.idleAnimTimeoutMs;
+    settings.idleAnimStyle = static_cast<IdleAnimationStyle>(stored.idleAnimStyle);
 
     WebLog.print("[SETTINGS] Loaded persisted settings from NVS\n");
 }
@@ -184,6 +191,31 @@ bool SettingsManager::setBrightness(const uint8_t brightness)
     return true;
 }
 
+bool SettingsManager::setIdleAnimation(const bool enabled, const uint32_t timeoutMs, const IdleAnimationStyle style)
+{
+    if (timeoutMs < MIN_MATCH_DURATION_MS || timeoutMs > MAX_MATCH_DURATION_MS ||
+        static_cast<uint8_t>(style) > static_cast<uint8_t>(IDLE_ANIM_STARFIELD))
+    {
+        WebLog.printf("[ERROR] setIdleAnimation: invalid settings rejected (timeout=%u ms, style=%u)\n",
+                      timeoutMs, static_cast<unsigned int>(style));
+        return false;
+    }
+
+    std::lock_guard<std::recursive_mutex> lock(mtx);
+    if (settings.idleAnimEnabled != enabled ||
+        settings.idleAnimTimeoutMs != timeoutMs ||
+        settings.idleAnimStyle != style)
+    {
+        settings.idleAnimEnabled = enabled;
+        settings.idleAnimTimeoutMs = timeoutMs;
+        settings.idleAnimStyle = style;
+        dirty = true;
+    }
+    WebLog.printf("[SETTINGS] Idle animation %s (timeout=%u ms, style=%u)\n",
+                  enabled ? "ENABLED" : "DISABLED", timeoutMs, static_cast<unsigned int>(style));
+    return true;
+}
+
 void SettingsManager::flushIfDirty()
 {
     GameSettings snapshot{};
@@ -209,6 +241,9 @@ void SettingsManager::flushIfDirty()
     payload.colorP2Ripple = snapshot.colorP2Ripple & 0x00FFFFFFUL;
     payload.autoStartEnabled = snapshot.autoStartEnabled ? 1 : 0;
     payload.brightness = snapshot.brightness;
+    payload.idleAnimEnabled = snapshot.idleAnimEnabled ? 1 : 0;
+    payload.idleAnimStyle = static_cast<uint8_t>(snapshot.idleAnimStyle);
+    payload.idleAnimTimeoutMs = snapshot.idleAnimTimeoutMs;
     payload.crc32 = computeSettingsCrc(payload);
 
     size_t written = 0;

@@ -74,13 +74,12 @@ private:
     uint8_t lastP2 = INVALID_TARGET;
 
     uint32_t cooldownStartTime = 0;
+    uint32_t idleActivityTime = 0;
     uint32_t startAnimStartTime = 0;
     uint32_t gameStartTime = 0;
+    bool idleAnimActive = false;
     std::array<RippleState, 2> ripples{};
-    std::array<bool, NUM_FIELDS> prevPlayingSensors{};
-    bool prevStart0 = true;
-    bool prevStart7 = true;
-    bool prevStart15 = true;
+    std::array<bool, NUM_FIELDS> prevSensors{};
 
     void enterIdleState(const uint32_t currentTime);
     void abortActiveGame(const uint32_t currentTime, const char *const source);
@@ -244,6 +243,15 @@ public:
      * @param[in] brightness Target brightness value (`MIN_BRIGHTNESS`..`MAX_BRIGHTNESS`).
      */
     void setBrightness(const uint8_t brightness);
+
+    /**
+     * Validates, persists, and configures standby idle animation behavior.
+     *
+     * @param[in] enabled `true` to enable standby animation after inactivity.
+     * @param[in] timeoutMs Inactivity duration in milliseconds before animation starts.
+     * @param[in] style Standby animation style (`IDLE_ANIM_RAINBOW` or `IDLE_ANIM_STARFIELD`).
+     */
+    void setIdleAnimation(const bool enabled, const uint32_t timeoutMs, const IdleAnimationStyle style);
 
     /**
      * Requests a remote game start if the state machine is currently `IDLE`.
