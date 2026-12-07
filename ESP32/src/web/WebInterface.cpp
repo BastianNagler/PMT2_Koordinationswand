@@ -211,13 +211,9 @@ void WebInterface::sendStateToClient(const uint32_t clientId)
     String primaryMsg;
     String secondaryMsg;
 
-    if (state == PLAYING || state == START_ANIM)
+    if (state == PLAYING)
     {
-        uint32_t elapsed = 0;
-        if (state == PLAYING)
-        {
-            elapsed = millis() - game.getGameStartTime();
-        }
+        const uint32_t elapsed = millis() - game.getGameStartTime();
         const uint32_t remaining = (duration > elapsed) ? (duration - elapsed) : 0;
 
         primaryMsg = WebProtocol::buildGameStartJson(game.getGameMode(), remaining);
@@ -585,7 +581,8 @@ void WebInterface::update()
             lastScoreP1 = 0;
             lastScoreP2 = 0;
         }
-        else if (currentState == GAME_OVER || currentState == COOLDOWN)
+        else if (currentState == GAME_OVER || currentState == COOLDOWN ||
+                 (currentState == IDLE && lastGameState == PLAYING))
         {
             broadcastWs(WebProtocol::buildGameOverJson(game));
         }
